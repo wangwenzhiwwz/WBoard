@@ -99,6 +99,7 @@ import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
 import { StickyRichText } from './editor/StickyRichText';
+import { NotionNoteEditor } from './editor/NotionNoteEditor';
 import { FloatingToolbar } from './editor/FloatingToolbar';
 import { ListCard } from './editor/ListCard';
 import { Minimap } from './editor/Minimap';
@@ -4179,42 +4180,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     </div>
                   )}
                   {isEditing ? (
-                    <div className="flex-1 min-h-0 flex flex-col gap-2">
-                      <AutoSizeTextarea
-                        value={item.text}
-                        placeholder="写下你的灵感...（支持 Markdown）"
-                        enableListContinue
-                        onChange={(val) => {
-                          onUpdateBoard({
-                            ...board,
-                            items: board.items.map((i) =>
-                              i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
-                            ),
-                          });
-                        }}
-                        onBlur={() => finishEditing(item.id)}
-                        onKeyDown={(e) => {
-                          if (
-                            (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ||
-                            e.key === 'Escape'
-                          ) {
-                            finishEditing(item.id);
-                          }
-                        }}
-                        className={`w-full min-h-0 overflow-y-auto ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
-                      />
-                      {hasMarkdownSyntax(item.text) && (
-                        <div
-                          onMouseDown={(e) => e.preventDefault()}
-                          className={`pt-2 border-t border-dashed border-black/15 dark:border-white/15 break-words ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
-                        >
-                          <div className="text-[10px] font-semibold uppercase tracking-wider opacity-45 mb-1 select-none">
-                            实时预览
-                          </div>
-                          <StickyRichText text={item.text} />
-                        </div>
-                      )}
-                    </div>
+                    <NotionNoteEditor
+                      value={item.text}
+                      className={`${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                      onChange={(val) => {
+                        onUpdateBoard({
+                          ...board,
+                          items: board.items.map((i) =>
+                            i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
+                          ),
+                        });
+                      }}
+                      onFinish={() => finishEditing(item.id)}
+                    />
                   ) : (
                     <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto">
                       {item.title && (

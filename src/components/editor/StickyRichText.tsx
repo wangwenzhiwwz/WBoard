@@ -272,6 +272,24 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           );
         }
 
+        // Divider
+        if (/^---+$/.test(line.trim())) {
+          return <div key={key} className="my-1.5 h-px w-full bg-current opacity-20" />;
+        }
+
+        // Quote block
+        const quoteMatch = line.match(/^>\s+(.*)$/);
+        if (quoteMatch) {
+          return (
+            <div
+              key={key}
+              className="border-l-[3px] border-current/40 pl-2.5 py-0.5 italic opacity-85"
+            >
+              {renderInline(quoteMatch[1], key)}
+            </div>
+          );
+        }
+
         // Headings
         const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
         if (hMatch) {
@@ -279,10 +297,10 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           const body = hMatch[2];
           const cls =
             level === 1
-              ? 'text-base font-bold'
+              ? 'text-lg font-bold leading-snug'
               : level === 2
-              ? 'text-[0.95em] font-bold'
-              : 'text-[0.9em] font-semibold';
+              ? 'text-base font-bold leading-snug'
+              : 'text-sm font-bold leading-snug';
           return (
             <div key={key} className={cls}>
               {renderInline(body, key)}
