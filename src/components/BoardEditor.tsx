@@ -4839,7 +4839,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="flex w-full flex-col gap-1.5 p-3 select-none">
+                    <div
+                      onClick={(e) => {
+                        if (tool !== 'select') return;
+                        if (e.shiftKey || e.ctrlKey || e.metaKey) return;
+                        if (Date.now() - lastDragEndAtRef.current < DRAG_EDIT_GRACE_MS) return;
+                        const targetUrl = normalizeSiteUrl(item.url) || item.url;
+                        if (targetUrl) {
+                          window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                        }
+                      }}
+                      title={`点击打开 ${item.url}`}
+                      className="flex w-full flex-col gap-1.5 p-3 select-none cursor-pointer"
+                    >
                       <div className="flex items-start gap-2.5">
                         <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
                           <Globe className="w-4 h-4 text-slate-400" />
