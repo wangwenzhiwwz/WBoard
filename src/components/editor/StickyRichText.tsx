@@ -14,6 +14,7 @@ interface StickyRichTextProps {
   className?: string;
   onToggleCheckbox?: (newText: string) => void;
   onReorderTodos?: (newText: string) => void;
+  onClickBlock?: (lineIndex: number) => void;
 }
 
 interface InlineToken {
@@ -120,6 +121,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
   className = '',
   onToggleCheckbox,
   onReorderTodos,
+  onClickBlock,
 }) => {
   const lines = useMemo(() => text.split('\n'), [text]);
   // Dragging source line index and the current drop target line index.
@@ -166,10 +168,13 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
   };
 
   return (
-    <div className={className}>
+    <div className={`flex flex-col gap-1 ${className}`}>
       {lines.map((rawLine, idx) => {
         const line = rawLine;
         const key = `l${idx}`;
+        const clickHandler = onClickBlock
+          ? () => onClickBlock(idx)
+          : undefined;
 
         // Task checkbox: [ ] or [x]
         const checkMatch = line.match(/^(\s*)\[([ xX])\]\s+(.*)$/);
@@ -182,7 +187,8 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              className={`group/todo flex items-start gap-1.5 rounded transition-colors ${
+              onClick={clickHandler}
+              className={`group/todo flex items-start gap-2 leading-relaxed rounded transition-colors ${
                 isOver ? 'bg-black/10' : ''
               } ${isDragging ? 'opacity-40' : ''}`}
               style={{ paddingLeft: `${indent.length * 12}px` }}
@@ -202,10 +208,10 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
                   });
                   onToggleCheckbox(next.join('\n'));
                 }}
-                className={`mt-0.5 shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center transition cursor-pointer ${
+                className={`mt-[0.25em] shrink-0 w-4 h-4 rounded-[4px] border flex items-center justify-center transition cursor-pointer ${
                   checked
-                    ? 'bg-current border-current text-white'
-                    : 'border-current/60 hover:border-current'
+                    ? 'bg-sky-600 border-sky-600 text-white'
+                    : 'border-current/40 hover:border-current/75'
                 }`}
                 aria-label={checked ? '标记为未完成' : '标记为已完成'}
               >
@@ -252,9 +258,14 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           const indent = bulletMatch[1];
           const body = bulletMatch[2];
           return (
-            <div key={key} className="flex items-start gap-1.5" style={{ paddingLeft: `${indent.length * 12}px` }}>
-              <span className="shrink-0 mt-0.5">•</span>
-              <span>{renderInline(body, key)}</span>
+            <div
+              key={key}
+              onClick={clickHandler}
+              className="flex items-start gap-2 leading-relaxed"
+              style={{ paddingLeft: `${indent.length * 12}px` }}
+            >
+              <span className="mt-[0.65em] w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
+              <span className="flex-1 min-w-0">{renderInline(body, key)}</span>
             </div>
           );
         }
@@ -265,16 +276,27 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           const indent = numMatch[1];
           const body = numMatch[3];
           return (
-            <div key={key} className="flex items-start gap-1.5" style={{ paddingLeft: `${indent.length * 12}px` }}>
-              <span className="shrink-0 mt-0.5">{numMatch[2]}.</span>
-              <span>{renderInline(body, key)}</span>
+            <div
+              key={key}
+              onClick={clickHandler}
+              className="flex items-start gap-2 leading-relaxed"
+              style={{ paddingLeft: `${indent.length * 12}px` }}
+            >
+              <span className="mt-[0.05em] text-[0.9em] font-semibold opacity-70 tabular-nums shrink-0">
+                {numMatch[2]}.
+              </span>
+              <span className="flex-1 min-w-0">{renderInline(body, key)}</span>
             </div>
           );
         }
 
         // Divider
         if (/^---+$/.test(line.trim())) {
-          return <div key={key} className="my-1.5 h-px w-full bg-current opacity-20" />;
+          return (
+            <div key={key} onClick={clickHandler} className="py-2 flex items-center">
+              <div className="h-px w-full bg-current opacity-20" />
+            </div>
+          );
         }
 
         // Quote block
@@ -283,7 +305,8 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              className="border-l-[3px] border-current/40 pl-2.5 py-0.5 italic opacity-85"
+              onClick={clickHandler}
+              className="border-l-[3px] border-current/40 pl-2.5 py-0.5 italic opacity-85 leading-relaxed"
             >
               {renderInline(quoteMatch[1], key)}
             </div>
@@ -302,19 +325,27 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
               ? 'text-base font-bold leading-snug'
               : 'text-sm font-bold leading-snug';
           return (
-            <div key={key} className={cls}>
+            <div key={key} onClick={clickHandler} className={cls}>
               {renderInline(body, key)}
             </div>
           );
         }
 
-        // Empty line
+        // Empty line — match single-line textarea height so editing never shifts vertically
         if (!line.trim()) {
-          return <div key={key} className="h-2" />;
+          return (
+            <div key={key} onClick={clickHandler} className="leading-relaxed select-none">
+              &nbsp;
+            </div>
+          );
         }
 
         // Plain paragraph
-        return <div key={key}>{renderInline(line, key)}</div>;
+        return (
+          <div key={key} onClick={clickHandler} className="leading-relaxed">
+            {renderInline(line, key)}
+          </div>
+        );
       })}
     </div>
   );

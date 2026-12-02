@@ -571,6 +571,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBlockIndex, setEditingBlockIndex] = useState<number | null>(null);
   const [connectorSourceId, setConnectorSourceId] = useState<string | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
     startX: number;
@@ -697,6 +698,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const finishEditing = useCallback(
     (id: string, applyMindMapLayout = false) => {
       setEditingId(null);
+      setEditingBlockIndex(null);
       const cur = boardRef.current;
       const pre = preEditSnapshotRef.current;
       preEditSnapshotRef.current = null;
@@ -4274,6 +4276,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   {isEditing ? (
                     <NotionNoteEditor
                       value={item.text}
+                      initialBlockIndex={editingBlockIndex}
                       className={`${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
                       onChange={(val) => {
                         onUpdateBoard({
@@ -4295,11 +4298,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         </div>
                       )}
                       <div
-                        className={`break-words ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                        className={`break-words ${tool === 'select' ? 'cursor-text' : ''} ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
                       >
                         {item.text ? (
                           <StickyRichText
                             text={item.text}
+                            onClickBlock={(lineIdx) => {
+                              if (tool !== 'select') return;
+                              setEditingBlockIndex(lineIdx);
+                              startEditing(item.id);
+                            }}
                             onToggleCheckbox={(nextText) =>
                               commitChange(
                                 board.items.map((i) =>
@@ -4320,7 +4328,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             }
                           />
                         ) : (
-                          <span className="opacity-45 italic">双击输入便签内容...</span>
+                          <span
+                            onClick={() => {
+                              if (tool !== 'select') return;
+                              setEditingBlockIndex(0);
+                              startEditing(item.id);
+                            }}
+                            className="block opacity-45 italic"
+                          >
+                            点击输入便签内容...
+                          </span>
                         )}
                       </div>
                       {item.tags && item.tags.length > 0 && (

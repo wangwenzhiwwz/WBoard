@@ -132,6 +132,7 @@ const SLASH_COMMANDS: Array<{
 interface NotionNoteEditorProps {
   value: string;
   className?: string;
+  initialBlockIndex?: number | null;
   onChange: (nextMarkdown: string) => void;
   onFinish: () => void;
 }
@@ -139,6 +140,7 @@ interface NotionNoteEditorProps {
 export const NotionNoteEditor: React.FC<NotionNoteEditorProps> = ({
   value,
   className = '',
+  initialBlockIndex = null,
   onChange,
   onFinish,
 }) => {
@@ -162,12 +164,16 @@ export const NotionNoteEditor: React.FC<NotionNoteEditorProps> = ({
     }
   }, [value]);
 
-  // Auto-focus first block on mount
+  // Auto-focus requested block (or first block) on mount
   useEffect(() => {
-    const first = blocks[0];
-    if (first && first.type !== 'divider') {
+    const idx =
+      initialBlockIndex !== null && initialBlockIndex !== undefined
+        ? Math.min(Math.max(0, initialBlockIndex), blocks.length - 1)
+        : 0;
+    const target = blocks[idx] || blocks[0];
+    if (target && target.type !== 'divider') {
       requestAnimationFrame(() => {
-        const el = inputRefs.current.get(first.id);
+        const el = inputRefs.current.get(target.id);
         if (el) {
           el.focus();
           const len = el.value.length;
@@ -372,7 +378,7 @@ export const NotionNoteEditor: React.FC<NotionNoteEditorProps> = ({
               }`}
             >
               {block.type === 'bullet' && (
-                <span className="mt-[0.55em] w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
+                <span className="mt-[0.65em] w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
               )}
               {block.type === 'numbered' && (
                 <span className="mt-[0.05em] text-[0.9em] font-semibold opacity-70 tabular-nums shrink-0 select-none">
@@ -575,7 +581,11 @@ export const NotionNoteEditor: React.FC<NotionNoteEditorProps> = ({
                     }
                   }
                 }}
-                className={`w-full bg-transparent resize-none overflow-hidden focus:outline-none placeholder:opacity-40 leading-relaxed ${blockTextStyle}`}
+                className={`w-full bg-transparent resize-none overflow-hidden focus:outline-none placeholder:opacity-40 ${
+                  block.type === 'h1' || block.type === 'h2' || block.type === 'h3'
+                    ? blockTextStyle
+                    : `leading-relaxed ${blockTextStyle}`
+                }`}
               />
             </div>
 
