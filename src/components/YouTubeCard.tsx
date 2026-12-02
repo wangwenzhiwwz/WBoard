@@ -126,7 +126,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           打开
         </a>
 
-        {title && (
+        {title && !/^youtube(\s*视频|\s*video)?$/i.test(title.trim()) && (
           <div className="absolute bottom-0 inset-x-0 px-2.5 py-1.5 bg-gradient-to-t from-black/85 to-transparent text-white text-[11px] font-medium truncate pointer-events-none">
             {title}
           </div>
