@@ -10,7 +10,8 @@ import {
   FolderOpen,
   FolderPlus,
   FolderInput,
-  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
   Sparkles,
   Copy,
   RotateCcw,
@@ -126,7 +127,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const [customFolders, setCustomFolders] = useState<string[]>(() => loadStoredFolders());
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [newFolderParent, setNewFolderParent] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
   const [renamingFolder, setRenamingFolder] = useState<string | null>(null);
   const [renameFolderValue, setRenameFolderValue] = useState('');
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
@@ -157,23 +160,50 @@ export const Dashboard: React.FC<DashboardProps> = ({
   );
 
   const allFolders = useMemo(() => {
-    const set = new Set<string>(customFolders);
+    const set = new Set<string>();
+    const addWithAncestors = (raw: string) => {
+      const parts = raw
+        .split('/')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      for (let i = 1; i <= parts.length; i += 1) {
+        set.add(parts.slice(0, i).join('/'));
+      }
+    };
+    for (const f of customFolders) addWithAncestors(f);
     for (const b of activeBoards) {
-      if (b.folder?.trim()) set.add(b.folder.trim());
+      if (b.folder?.trim()) addWithAncestors(b.folder);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'));
   }, [customFolders, activeBoards]);
 
+  const directChildFolders = (parentPath: string | null) =>
+    allFolders.filter((f) => {
+      const idx = f.lastIndexOf('/');
+      const p = idx > 0 ? f.slice(0, idx) : null;
+      return p === parentPath;
+    });
+
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const b of activeBoards) {
-      if (b.folder?.trim()) {
-        const f = b.folder.trim();
-        counts.set(f, (counts.get(f) || 0) + 1);
+    for (const f of allFolders) {
+      let c = 0;
+      for (const b of activeBoards) {
+        if (b.folder === f || b.folder?.startsWith(`${f}/`)) c += 1;
       }
+      counts.set(f, c);
     }
     return counts;
-  }, [activeBoards]);
+  }, [allFolders, activeBoards]);
+
+  const toggleExpandFolder = (folderPath: string) => {
+    setExpandedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(folderPath)) next.delete(folderPath);
+      else next.add(folderPath);
+      return next;
+    });
+  };
 
   const persistFolders = (next: string[]) => {
     setCustomFolders(next);
@@ -186,38 +216,64 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const handleCreateFolder = (e?: React.FormEvent) => {
     e?.preventDefault();
-    const trimmed = newFolderName.trim();
+    const trimmed = newFolderName.trim().replace(/\//g, '-');
     if (!trimmed) {
       setShowNewFolderInput(false);
+      setNewFolderParent(null);
       return;
     }
-    if (!allFolders.includes(trimmed)) {
-      persistFolders([...customFolders, trimmed]);
+    const targetPath = newFolderParent ? `${newFolderParent}/${trimmed}` : trimmed;
+    if (!allFolders.includes(targetPath)) {
+      persistFolders([...customFolders, targetPath]);
+    }
+    if (newFolderParent) {
+      setExpandedFolders((prev) => new Set(prev).add(newFolderParent));
     }
     setNewFolderName('');
     setShowNewFolderInput(false);
+    setNewFolderParent(null);
     setActiveTab('all');
-    setActiveFolder(trimmed);
+    setActiveFolder(targetPath);
     onNotify?.(`已创建文件夹「${trimmed}」`, 'success');
   };
 
-  const handleCommitRenameFolder = (oldName: string) => {
-    const trimmed = renameFolderValue.trim();
+  const handleCommitRenameFolder = (oldPath: string) => {
+    const trimmed = renameFolderValue.trim().replace(/\//g, '-');
     setRenamingFolder(null);
-    if (!trimmed || trimmed === oldName) return;
-    persistFolders(
-      Array.from(new Set(customFolders.map((f) => (f === oldName ? trimmed : f))))
-    );
-    onRenameFolder(oldName, trimmed);
-    if (activeFolder === oldName) setActiveFolder(trimmed);
+    if (!trimmed) return;
+    const parts = oldPath.split('/');
+    parts[parts.length - 1] = trimmed;
+    const newPath = parts.join('/');
+    if (newPath === oldPath) return;
+
+    const updatedCustom = customFolders.map((f) => {
+      if (f === oldPath) return newPath;
+      if (f.startsWith(`${oldPath}/`)) return `${newPath}${f.slice(oldPath.length)}`;
+      return f;
+    });
+    persistFolders(Array.from(new Set(updatedCustom)));
+    onRenameFolder(oldPath, trimmed);
+    if (activeFolder === oldPath) setActiveFolder(newPath);
+    else if (activeFolder?.startsWith(`${oldPath}/`)) {
+      setActiveFolder(`${newPath}${activeFolder.slice(oldPath.length)}`);
+    }
     onNotify?.(`文件夹已重命名为「${trimmed}」`, 'success');
   };
 
-  const handleRemoveFolder = (folderName: string) => {
-    persistFolders(customFolders.filter((f) => f !== folderName));
-    onDeleteFolder(folderName);
-    if (activeFolder === folderName) setActiveFolder(null);
-    onNotify?.(`已删除文件夹「${folderName}」（画板已移回全部画板）`, 'info');
+  const handleRemoveFolder = (folderPath: string) => {
+    const lastSlash = folderPath.lastIndexOf('/');
+    const parentPath = lastSlash > 0 ? folderPath.slice(0, lastSlash) : null;
+    persistFolders(
+      customFolders.filter((f) => f !== folderPath && !f.startsWith(`${folderPath}/`))
+    );
+    onDeleteFolder(folderPath);
+    if (activeFolder === folderPath || activeFolder?.startsWith(`${folderPath}/`)) {
+      setActiveFolder(parentPath);
+    }
+    onNotify?.(
+      `已删除文件夹「${folderPath.split('/').pop()}」（画板已保留并移至上一级）`,
+      'info'
+    );
   };
 
   const handleDropBoardToFolder = (e: React.DragEvent, targetFolder?: string) => {
@@ -227,7 +283,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     if (!boardId) return;
     onMoveBoardToFolder(boardId, targetFolder);
     onNotify?.(
-      targetFolder ? `已移入文件夹「${targetFolder}」` : '已移出文件夹',
+      targetFolder ? `已移入文件夹「${targetFolder.split('/').pop()}」` : '已移回全部画板根目录',
       'success'
     );
   };
@@ -239,16 +295,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
   );
 
   const filteredBoards = useMemo(() => {
+    const hasSearch = searchQuery.trim().length > 0;
     let list =
       activeTab === 'trash'
         ? trashedBoards
         : activeTab === 'starred'
         ? starredBoards
+        : hasSearch
+        ? activeBoards
         : activeFolder
         ? activeBoards.filter((b) => b.folder === activeFolder)
-        : activeBoards;
+        : activeBoards.filter((b) => !b.folder);
 
-    if (searchQuery.trim()) {
+    if (hasSearch) {
       const q = searchQuery.toLowerCase();
       list = list.filter(
         (b) =>
@@ -264,6 +323,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return b.updatedAt - a.updatedAt;
     });
   }, [activeTab, activeFolder, activeBoards, starredBoards, trashedBoards, searchQuery]);
+
+  const currentSubfolders = useMemo(
+    () => (activeTab === 'all' && !searchQuery.trim() ? directChildFolders(activeFolder) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeTab, activeFolder, searchQuery, allFolders]
+  );
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -512,90 +577,139 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </form>
           )}
 
-          <div className="space-y-0.5 max-h-48 overflow-y-auto">
-            {allFolders.map((folder) => {
-              const count = folderCounts.get(folder) || 0;
-              const isSelected = activeTab === 'all' && activeFolder === folder;
-              const isRenamingThis = renamingFolder === folder;
+          <div className="space-y-0.5 max-h-56 overflow-y-auto">
+            {(() => {
+              const renderTree = (parentPath: string | null, depth: number): React.ReactNode =>
+                directChildFolders(parentPath).map((folder) => {
+                  const name = folder.split('/').pop() || folder;
+                  const count = folderCounts.get(folder) || 0;
+                  const children = directChildFolders(folder);
+                  const hasChildren = children.length > 0;
+                  const isExpanded = expandedFolders.has(folder);
+                  const isSelected = activeTab === 'all' && activeFolder === folder;
+                  const isRenamingThis = renamingFolder === folder;
 
-              if (isRenamingThis) {
-                return (
-                  <div key={folder} className="flex items-center gap-1 px-1 py-0.5">
-                    <input
-                      autoFocus
-                      value={renameFolderValue}
-                      onChange={(e) => setRenameFolderValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleCommitRenameFolder(folder);
-                        if (e.key === 'Escape') setRenamingFolder(null);
-                      }}
-                      className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-rose-300 bg-white dark:bg-slate-900 text-xs focus:outline-none"
-                    />
-                    <button
-                      onClick={() => handleCommitRenameFolder(folder)}
-                      className="p-1 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={folder}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverFolder(folder);
-                  }}
-                  onDragLeave={() => setDragOverFolder(null)}
-                  onDrop={(e) => handleDropBoardToFolder(e, folder)}
-                  onClick={() => {
-                    setActiveTab('all');
-                    setActiveFolder(folder);
-                    setSidebarOpen(false);
-                  }}
-                  className={`group/fld flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
-                  } ${dragOverFolder === folder ? 'ring-2 ring-rose-400 bg-rose-50/80 dark:bg-rose-500/20' : ''}`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Folder className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                    <span className="truncate">{folder}</span>
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <div className="hidden group-hover/fld:flex items-center gap-0.5">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setRenamingFolder(folder);
-                          setRenameFolderValue(folder);
-                        }}
-                        title="重命名文件夹"
-                        className="p-1 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveFolder(folder);
-                        }}
-                        title="删除文件夹（保留画板）"
-                        className="p-1 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover/fld:hidden">
-                      {count}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                  return (
+                    <React.Fragment key={folder}>
+                      {isRenamingThis ? (
+                        <div
+                          style={{ paddingLeft: `${8 + depth * 14}px` }}
+                          className="flex items-center gap-1 pr-1 py-0.5"
+                        >
+                          <input
+                            autoFocus
+                            value={renameFolderValue}
+                            onChange={(e) => setRenameFolderValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleCommitRenameFolder(folder);
+                              if (e.key === 'Escape') setRenamingFolder(null);
+                            }}
+                            className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-rose-300 bg-white dark:bg-slate-900 text-xs focus:outline-none"
+                          />
+                          <button
+                            onClick={() => handleCommitRenameFolder(folder)}
+                            className="p-1 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          style={{ paddingLeft: `${8 + depth * 14}px` }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setDragOverFolder(folder);
+                          }}
+                          onDragLeave={() => setDragOverFolder(null)}
+                          onDrop={(e) => handleDropBoardToFolder(e, folder)}
+                          onClick={() => {
+                            setActiveTab('all');
+                            setActiveFolder(folder);
+                            if (hasChildren) {
+                              setExpandedFolders((prev) => new Set(prev).add(folder));
+                            }
+                            setSidebarOpen(false);
+                          }}
+                          className={`group/fld flex items-center justify-between pr-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                            isSelected
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
+                          } ${dragOverFolder === folder ? 'ring-2 ring-rose-400 bg-rose-50/80 dark:bg-rose-500/20' : ''}`}
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleExpandFolder(folder);
+                                }}
+                                className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 text-slate-400 cursor-pointer"
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="w-3 h-3" />
+                                ) : (
+                                  <ChevronRight className="w-3 h-3" />
+                                )}
+                              </button>
+                            ) : (
+                              <span className="w-4 shrink-0" />
+                            )}
+                            {isSelected || isExpanded ? (
+                              <FolderOpen className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                            ) : (
+                              <Folder className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                            )}
+                            <span className="truncate">{name}</span>
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <div className="hidden group-hover/fld:flex items-center gap-0.5">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setNewFolderParent(folder);
+                                  setShowNewFolderInput(true);
+                                  setNewFolderName('');
+                                }}
+                                title="新建子文件夹"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRenamingFolder(folder);
+                                  setRenameFolderValue(name);
+                                }}
+                                title="重命名文件夹"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveFolder(folder);
+                                }}
+                                title="删除文件夹（保留画板）"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover/fld:hidden">
+                              {count}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      {hasChildren && isExpanded && renderTree(folder, depth + 1)}
+                    </React.Fragment>
+                  );
+                });
+              return renderTree(null, 0);
+            })()}
             {allFolders.length === 0 && !showNewFolderInput && (
               <div className="px-3 py-1.5 text-[11px] text-slate-400 dark:text-slate-500">
                 点击右上角 + 新建文件夹
@@ -743,18 +857,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     {activeTab === 'all' ? 'My Workspace' : activeTab === 'starred' ? 'Favorites' : activeTab === 'templates' ? 'Templates' : 'Trash'}
                   </span>
                 </div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight flex items-center gap-2">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight flex flex-wrap items-center gap-1.5">
                   {activeTab === 'all' && activeFolder ? (
                     <>
                       <button
                         onClick={() => setActiveFolder(null)}
-                        className="inline-flex items-center gap-1 text-sm font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOverFolder('__root__');
+                        }}
+                        onDragLeave={() => setDragOverFolder(null)}
+                        onDrop={(e) => handleDropBoardToFolder(e, undefined)}
+                        className={`text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer rounded-lg px-1.5 py-0.5 ${
+                          dragOverFolder === '__root__' ? 'ring-2 ring-rose-400 bg-rose-50' : ''
+                        }`}
                       >
-                        <ChevronLeft className="w-4 h-4" />
-                        全部
+                        全部画板
                       </button>
-                      <Folder className="w-6 h-6 text-amber-500 shrink-0" />
-                      <span className="truncate">{activeFolder}</span>
+                      {activeFolder.split('/').map((seg, idx, arr) => {
+                        const segPath = arr.slice(0, idx + 1).join('/');
+                        const isLast = idx === arr.length - 1;
+                        return (
+                          <React.Fragment key={segPath}>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            <button
+                              onClick={() => setActiveFolder(segPath)}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                setDragOverFolder(segPath);
+                              }}
+                              onDragLeave={() => setDragOverFolder(null)}
+                              onDrop={(e) => handleDropBoardToFolder(e, segPath)}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 transition cursor-pointer ${
+                                isLast
+                                  ? 'text-slate-900 dark:text-slate-50'
+                                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                              } ${dragOverFolder === segPath ? 'ring-2 ring-rose-400 bg-rose-50' : ''}`}
+                            >
+                              {isLast && <FolderOpen className="w-5 h-5 text-amber-500 shrink-0" />}
+                              <span className="truncate max-w-[220px]">{seg}</span>
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
                     </>
                   ) : (
                     <>
@@ -770,11 +915,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     ? '选择模板快速新建画板，或新增、编辑自定义模板'
                     : activeTab === 'trash'
                     ? '已删除的画板可在此恢复或永久清除'
-                    : activeTab === 'all' && activeFolder
-                    ? '可拖拽画板卡片到左侧文件夹快速分类'
+                    : activeTab === 'all'
+                    ? '可新建子文件夹或将画板拖入文件夹进行层级管理'
                     : '点击任意画板进入无限画布编辑模式'}
                 </p>
               </div>
+
+              {activeTab === 'all' && (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setNewFolderParent(activeFolder);
+                      setShowNewFolderInput(true);
+                      setNewFolderName('');
+                      setSidebarOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <FolderPlus className="w-4 h-4 text-amber-500" />
+                    {activeFolder ? '新建子文件夹' : '新建文件夹'}
+                  </button>
+                  <button
+                    onClick={() => setShowNewModal(true)}
+                    className="wb-brand-gradient-strong px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-1.5 shadow-lg shadow-rose-200/40 dark:shadow-none hover:brightness-110 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    新建画板
+                  </button>
+                </div>
+              )}
 
               {activeTab === 'templates' && (
                 <button
@@ -799,42 +968,73 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
             </div>
 
-            {/* Quick Folder Bar in All Boards view */}
-            {activeTab === 'all' && activeFolder === null && (allFolders.length > 0 || showNewFolderInput) && (
-              <div className="mb-5 flex flex-wrap items-center gap-2">
-                {allFolders.map((folder) => (
-                  <button
-                    key={folder}
-                    onClick={() => setActiveFolder(folder)}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragOverFolder(folder);
-                    }}
-                    onDragLeave={() => setDragOverFolder(null)}
-                    onDrop={(e) => handleDropBoardToFolder(e, folder)}
-                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
-                      dragOverFolder === folder
-                        ? 'border-rose-400 bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-200 ring-2 ring-rose-300'
-                        : 'border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-amber-300 dark:hover:border-amber-500/50 hover:shadow-xs'
-                    }`}
-                  >
-                    <Folder className="w-4 h-4 text-amber-500" />
-                    <span>{folder}</span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-500 dark:text-slate-400">
-                      {folderCounts.get(folder) || 0}
-                    </span>
-                  </button>
-                ))}
-                <button
-                  onClick={() => {
-                    setShowNewFolderInput(true);
-                    setNewFolderName('');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 dark:text-slate-400 hover:border-rose-400 hover:text-rose-600 transition cursor-pointer"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" />
-                  新建文件夹
-                </button>
+            {/* Whimsical-style Folder Cards Grid for current directory */}
+            {activeTab === 'all' && !searchQuery.trim() && currentSubfolders.length > 0 && (
+              <div className="mb-6">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
+                  文件夹 ({currentSubfolders.length})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                  {currentSubfolders.map((folder) => {
+                    const name = folder.split('/').pop() || folder;
+                    const count = folderCounts.get(folder) || 0;
+                    return (
+                      <div
+                        key={folder}
+                        onClick={() => setActiveFolder(folder)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOverFolder(folder);
+                        }}
+                        onDragLeave={() => setDragOverFolder(null)}
+                        onDrop={(e) => handleDropBoardToFolder(e, folder)}
+                        className={`group/fc flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border bg-white dark:bg-slate-900 transition-all cursor-pointer ${
+                          dragOverFolder === folder
+                            ? 'border-rose-400 bg-rose-50/80 dark:bg-rose-500/20 ring-2 ring-rose-300'
+                            : 'border-slate-200/90 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-500/50 hover:shadow-md'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                            <Folder className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">
+                              {name}
+                            </div>
+                            <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                              {count} 个画板
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover/fc:opacity-100 transition shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRenamingFolder(folder);
+                              setRenameFolderValue(name);
+                              setSidebarOpen(true);
+                            }}
+                            title="重命名文件夹"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveFolder(folder);
+                            }}
+                            title="删除文件夹（保留画板）"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -914,7 +1114,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   );
                 })}
               </div>
-            ) : filteredBoards.length === 0 ? (
+            ) : currentSubfolders.length === 0 && filteredBoards.length === 0 ? (
               <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-16 text-center">
                 <div className="relative w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto mb-4">
                   <span className="absolute -inset-1 wb-brand-gradient opacity-20 blur-lg rounded-2xl" />

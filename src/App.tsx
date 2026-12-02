@@ -745,23 +745,42 @@ export function App() {
     );
   };
 
-  const handleRenameFolder = (oldName: string, newName: string) => {
-    const trimmed = newName.trim();
-    if (!trimmed || trimmed === oldName) return;
+  const handleRenameFolder = (oldPath: string, newName: string) => {
+    const trimmed = newName.trim().replace(/\//g, '-');
+    if (!trimmed) return;
+    const parts = oldPath.split('/');
+    parts[parts.length - 1] = trimmed;
+    const newPath = parts.join('/');
+    if (newPath === oldPath) return;
     const now = Date.now();
     setBoards((prev) =>
-      prev.map((b) =>
-        b.folder === oldName ? { ...b, folder: trimmed, updatedAt: now } : b
-      )
+      prev.map((b) => {
+        if (b.folder === oldPath) {
+          return { ...b, folder: newPath, updatedAt: now };
+        }
+        if (b.folder?.startsWith(`${oldPath}/`)) {
+          return {
+            ...b,
+            folder: `${newPath}${b.folder.slice(oldPath.length)}`,
+            updatedAt: now,
+          };
+        }
+        return b;
+      })
     );
   };
 
-  const handleDeleteFolder = (folderName: string) => {
+  const handleDeleteFolder = (folderPath: string) => {
     const now = Date.now();
+    const lastSlash = folderPath.lastIndexOf('/');
+    const parentPath = lastSlash > 0 ? folderPath.slice(0, lastSlash) : undefined;
     setBoards((prev) =>
-      prev.map((b) =>
-        b.folder === folderName ? { ...b, folder: undefined, updatedAt: now } : b
-      )
+      prev.map((b) => {
+        if (b.folder === folderPath || b.folder?.startsWith(`${folderPath}/`)) {
+          return { ...b, folder: parentPath, updatedAt: now };
+        }
+        return b;
+      })
     );
   };
 
