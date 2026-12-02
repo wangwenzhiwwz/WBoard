@@ -28,6 +28,8 @@ export const BoardThumbnail: React.FC<BoardThumbnailProps> = ({ board }) => {
       heightMap.set(item.id, estimateNodeHeight(item));
     } else if (item.type === 'list') {
       heightMap.set(item.id, Math.max(90, 68 + item.entries.length * 28));
+    } else if (item.type === 'table') {
+      heightMap.set(item.id, Math.max(100, (item.title ? 40 : 12) + item.rows.length * 32));
     } else if (item.type === 'text') {
       heightMap.set(item.id, item.height || 30);
     } else {
@@ -284,6 +286,72 @@ export const BoardThumbnail: React.FC<BoardThumbnailProps> = ({ board }) => {
               stroke={tone.stroke}
               strokeWidth={strokeW}
             />
+          );
+        }
+
+        if (item.type === 'table') {
+          const accent = LIST_CARD_COLORS[item.color || 'purple']?.accent || '#8B5CF6';
+          const rx = Math.min(10 * scale, 14);
+          const colCount = Math.max(1, item.rows[0]?.length || 3);
+          const rowCount = Math.max(1, Math.min(5, item.rows.length));
+          return (
+            <g key={item.id}>
+              <rect
+                x={item.x}
+                y={item.y}
+                width={item.width}
+                height={h}
+                rx={rx}
+                fill="var(--wb-thumb-card, #FFFFFF)"
+                stroke="#CBD5E1"
+                strokeWidth={strokeW}
+              />
+              <rect
+                x={item.x}
+                y={item.y}
+                width={item.width}
+                height={Math.max(4, Math.min(8 * scale, 10))}
+                rx={rx / 2}
+                fill={accent}
+              />
+              <rect
+                x={item.x + 6}
+                y={item.y + 14}
+                width={item.width - 12}
+                height={Math.max(12, h * 0.22)}
+                rx={3}
+                fill={accent}
+                fillOpacity={0.14}
+              />
+              {Array.from({ length: rowCount - 1 }).map((_, idx) => {
+                const ry = item.y + 14 + ((idx + 1) * (h - 22)) / rowCount;
+                return (
+                  <line
+                    key={`r-${idx}`}
+                    x1={item.x + 6}
+                    y1={ry}
+                    x2={item.x + item.width - 6}
+                    y2={ry}
+                    stroke="#CBD5E1"
+                    strokeWidth={strokeW * 0.8}
+                  />
+                );
+              })}
+              {Array.from({ length: colCount - 1 }).map((_, idx) => {
+                const cx = item.x + ((idx + 1) * item.width) / colCount;
+                return (
+                  <line
+                    key={`c-${idx}`}
+                    x1={cx}
+                    y1={item.y + 14}
+                    x2={cx}
+                    y2={item.y + h - 8}
+                    stroke="#CBD5E1"
+                    strokeWidth={strokeW * 0.8}
+                  />
+                );
+              })}
+            </g>
           );
         }
 

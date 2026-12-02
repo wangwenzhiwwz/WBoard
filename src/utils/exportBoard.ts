@@ -128,6 +128,24 @@ export function exportBoardAsMarkdown(board: Board): void {
     }
   }
 
+  const tables = visibleItems.filter((i) => i.type === 'table');
+  if (tables.length > 0) {
+    lines.push('## 表格', '');
+    for (const tb of tables) {
+      if (tb.title) lines.push(`### ${tb.title}`, '');
+      const colCount = Math.max(1, tb.rows[0]?.length || 1);
+      const escapeCell = (s: string) => (s || '').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br/>');
+      tb.rows.forEach((row, rIdx) => {
+        const padded = Array.from({ length: colCount }, (_, cIdx) => escapeCell(row[cIdx] ?? ''));
+        lines.push(`| ${padded.join(' | ')} |`);
+        if (rIdx === 0) {
+          lines.push(`| ${Array.from({ length: colCount }, () => '---').join(' | ')} |`);
+        }
+      });
+      lines.push('');
+    }
+  }
+
   const texts = visibleItems.filter((i) => i.type === 'text');
   if (texts.length > 0) {
     lines.push('## 文字块', '');
@@ -183,6 +201,8 @@ function getItemBox(item: BoardItem): { x: number; y: number; w: number; h: numb
       ? estimateNodeHeight(item)
       : item.type === 'list'
       ? Math.max(96, 76 + item.entries.length * 28)
+      : item.type === 'table'
+      ? Math.max(110, (item.title ? 46 : 16) + item.rows.length * 36)
       : item.height || 48;
   return { x: item.x, y: item.y, w: item.width, h };
 }
@@ -441,6 +461,52 @@ export function buildBoardSvgString(board: Board): {
             (prefix + entry.text).slice(0, 36)
           )}</text>`
         );
+      });
+    } else if (item.type === 'table') {
+      const accent = LIST_CARD_COLORS[item.color || 'purple']?.accent || '#8B5CF6';
+      parts.push(
+        `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>`
+      );
+      parts.push(
+        `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="6" rx="3" fill="${accent}"/>`
+      );
+      const colCount = Math.max(1, item.rows[0]?.length || 1);
+      const colW = box.w / colCount;
+      const startY = item.title ? box.y + 38 : box.y + 10;
+      if (item.title) {
+        parts.push(
+          `<text x="${box.x + 14}" y="${box.y + 28}" fill="#1E293B" font-family="sans-serif" font-size="13" font-weight="700">${escapeXml(
+            item.title.slice(0, 36)
+          )}</text>`
+        );
+      }
+      const rowH = Math.max(24, (box.h - (startY - box.y) - 8) / Math.max(1, item.rows.length));
+      item.rows.slice(0, 12).forEach((row, rIdx) => {
+        const ry = startY + rIdx * rowH;
+        const isHeader = item.hasHeaderRow !== false && rIdx === 0;
+        if (isHeader) {
+          parts.push(
+            `<rect x="${box.x + 1}" y="${ry}" width="${box.w - 2}" height="${rowH}" fill="#F8FAFC"/>`
+          );
+        }
+        parts.push(
+          `<line x1="${box.x}" y1="${ry + rowH}" x2="${box.x + box.w}" y2="${ry + rowH}" stroke="#E2E8F0" stroke-width="1"/>`
+        );
+        row.forEach((cell, cIdx) => {
+          if (cIdx > 0) {
+            const cx = box.x + cIdx * colW;
+            parts.push(
+              `<line x1="${cx}" y1="${ry}" x2="${cx}" y2="${ry + rowH}" stroke="#E2E8F0" stroke-width="1"/>`
+            );
+          }
+          parts.push(
+            `<text x="${box.x + cIdx * colW + 8}" y="${ry + rowH * 0.65}" fill="${
+              isHeader ? '#0F172A' : '#475569'
+            }" font-family="sans-serif" font-size="11" font-weight="${isHeader ? '700' : '400'}">${escapeXml(
+              (cell || '').slice(0, 18)
+            )}</text>`
+          );
+        });
       });
     } else if (item.type === 'text') {
       if (item.hasBg) {

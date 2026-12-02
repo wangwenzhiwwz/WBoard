@@ -36,6 +36,7 @@ import {
   ChevronDown,
   ExternalLink,
   ListTodo,
+  Table2,
 } from 'lucide-react';
 import type {
   Board,
@@ -47,6 +48,7 @@ import type {
   NodeColor,
   StickyColor,
   StickyNoteItem,
+  TableItem,
   TextItem,
   ToolType,
 } from '../types/board';
@@ -98,6 +100,7 @@ import type { MediaKind, MediaPayload } from './MediaModal';
 import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
+import { TableCard } from './editor/TableCard';
 import { StickyRichText } from './editor/StickyRichText';
 import { NotionNoteEditor } from './editor/NotionNoteEditor';
 import { FloatingToolbar } from './editor/FloatingToolbar';
@@ -511,6 +514,7 @@ function computeSiblingDrop(
 function estimateItemHeight(item: BoardItem): number {
   if (item.type === 'mindmap') return estimateNodeHeight(item);
   if (item.type === 'list') return Math.max(100, 82 + item.entries.length * 32);
+  if (item.type === 'table') return Math.max(120, 68 + item.rows.length * 36);
   return item.height || 48;
 }
 
@@ -1256,6 +1260,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : '- ';
             summaryLines.push(`${prefix}${entry.text}`);
           });
+        } else if (item.type === 'table') {
+          if (item.title?.trim()) summaryLines.push(item.title.trim());
+          item.rows.forEach((row, rIdx) => {
+            summaryLines.push(`| ${row.join(' | ')} |`);
+            if (rIdx === 0 && item.hasHeaderRow !== false) {
+              summaryLines.push(`| ${row.map(() => '---').join(' | ')} |`);
+            }
+          });
         } else if (item.type === 'link' || item.type === 'video') {
           summaryLines.push(item.url);
         } else if (item.type === 'image') {
@@ -1329,6 +1341,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         ? 'txt'
         : t === 'list'
         ? 'lst'
+        : t === 'table'
+        ? 'tbl'
         : t === 'image'
         ? 'img'
         : t === 'video'
@@ -1542,6 +1556,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         else if (k === 'm') setTool('mindmap');
         else if (k === 's') setTool('sticky');
         else if (k === 'k') setTool('list');
+        else if (k === 'g') setTool('table');
         else if (k === 't') setTool('text');
         else if (k === 'l') setTool('link');
         else if (k === 'c') setTool('connector');
@@ -2053,6 +2068,32 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       return;
     }
 
+    if (tool === 'table') {
+      e.preventDefault();
+      const colors: ListCardColor[] = ['purple', 'blue', 'green', 'amber', 'rose', 'slate'];
+      const tableCount = board.items.filter((i) => i.type === 'table').length;
+      const newTable: TableItem = {
+        id: generateId('tbl'),
+        type: 'table',
+        x: Math.round(pos.x - 210),
+        y: Math.round(pos.y - 80),
+        width: 420,
+        title: '',
+        color: colors[tableCount % colors.length],
+        hasHeaderRow: true,
+        striped: false,
+        rows: [
+          ['列 1', '列 2', '列 3'],
+          ['', '', ''],
+          ['', '', ''],
+        ],
+      };
+      commitChange([...board.items, newTable]);
+      setSelectedId(newTable.id);
+      setTool('select');
+      return;
+    }
+
     if (tool === 'text') {
       e.preventDefault();
       const newText: TextItem = {
@@ -2520,7 +2561,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : Math.round(nextW * (9 / 16) + 24);
               return { ...item, width: nextW, height: nextH };
             }
-            const nextW = Math.max(150, Math.round((d.origW || 200) + dx));
+            const minW = item.type === 'table' ? 240 : 150;
+            const nextW = Math.max(minW, Math.round((d.origW || 200) + dx));
             if ('height' in item && typeof item.height === 'number') {
               const nextH = Math.max(110, Math.round((d.origH || 150) + dy));
               return { ...item, width: nextW, height: nextH };
@@ -3442,6 +3484,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             { id: 'mindmap', icon: Share2, label: '思维导图 (M)' },
             { id: 'sticky', icon: StickyNote, label: '彩色便签 (S)' },
             { id: 'list', icon: ListTodo, label: '列表清单 (K)' },
+            { id: 'table', icon: Table2, label: '表格 (G)' },
             { id: 'text', icon: Type, label: '快速文字 (T / 双击画布)' },
             { id: 'image', icon: ImageIcon, label: '插入图片 (支持拖入/粘贴)' },
             { id: 'video', icon: Video, label: '插入视频 / YouTube' },
@@ -3482,6 +3525,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           {tool === 'mindmap' && '点击画布任意位置创建中心思维导图'}
           {tool === 'sticky' && '点击画布任意位置贴上一张便签'}
           {tool === 'list' && '点击画布任意位置创建列表清单'}
+          {tool === 'table' && '点击画布任意位置创建表格'}
           {tool === 'text' && '点击画布任意位置快速输入文字'}
           {tool === 'hand' && '按住拖拽以平移画布'}
           {tool === 'connector' &&
@@ -3552,6 +3596,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             tool === 'mindmap' ||
             tool === 'sticky' ||
             tool === 'list' ||
+            tool === 'table' ||
             tool === 'text' ||
             (tool === 'connector' && connectorSourceId)
           ) {
@@ -4931,6 +4976,42 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               );
             }
 
+            // 8. TABLE CARD
+            if (item.type === 'table') {
+              return (
+                <TableCard
+                  key={item.id}
+                  item={item}
+                  isSelected={isSelected}
+                  isConnSource={isConnSource}
+                  isDark={isDark}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onResizePointerDown={(e) => {
+                    preDragSnapshotRef.current = {
+                      items: board.items,
+                      connectors: board.connectors,
+                    };
+                    dragRef.current = {
+                      kind: 'resize',
+                      itemId: item.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: item.x,
+                      origY: item.y,
+                      origW: item.width,
+                    };
+                  }}
+                  onUpdateItem={(updated, commit) => {
+                    const nextItems = board.items.map((i) =>
+                      i.id === item.id ? updated : i
+                    );
+                    if (commit) commitChange(nextItems);
+                    else onUpdateBoard({ ...board, items: nextItems });
+                  }}
+                />
+              );
+            }
+
             return null;
           })}
 
@@ -5061,6 +5142,30 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     <span>第二项任务</span>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {hoverCanvasPos && tool === 'table' && (
+            <div
+              style={{
+                left: Math.round(hoverCanvasPos.x - 210),
+                top: Math.round(hoverCanvasPos.y - 80),
+                width: 420,
+              }}
+              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 shadow-sm overflow-hidden opacity-80"
+            >
+              <div className="h-1.5 w-full bg-violet-500" />
+              <div className="grid grid-cols-3 text-xs text-slate-500">
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-r border-slate-200">列 1</div>
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-r border-slate-200">列 2</div>
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-slate-200">列 3</div>
+                <div className="px-2.5 py-2 border-b border-r border-slate-200 h-8" />
+                <div className="px-2.5 py-2 border-b border-r border-slate-200 h-8" />
+                <div className="px-2.5 py-2 border-b border-slate-200 h-8" />
+                <div className="px-2.5 py-2 border-r border-slate-200 h-8" />
+                <div className="px-2.5 py-2 border-r border-slate-200 h-8" />
+                <div className="px-2.5 py-2 h-8" />
               </div>
             </div>
           )}

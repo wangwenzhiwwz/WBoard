@@ -14,6 +14,7 @@ import type {
   NodeColor,
   StickyColor,
   StickyNoteItem,
+  TableItem,
   TextItem,
   VideoItem,
   Viewport,
@@ -206,6 +207,50 @@ export function normalizeItem(raw: unknown, index = 0): BoardItem | null {
         listType,
         color,
         entries,
+      };
+      return item;
+    }
+    case 'table': {
+      const color: ListCardColor = LIST_COLORS.has(raw.color as ListCardColor)
+        ? (raw.color as ListCardColor)
+        : 'purple';
+      const rawRows = Array.isArray(raw.rows) ? raw.rows : [];
+      const normalizedRows: string[][] = rawRows
+        .filter((r): r is unknown[] => Array.isArray(r))
+        .map((r) => r.map((cell) => (typeof cell === 'string' ? cell : String(cell ?? ''))));
+      const colCount = Math.max(
+        1,
+        normalizedRows.reduce((m, r) => Math.max(m, r.length), 0) || 3
+      );
+      const rows =
+        normalizedRows.length > 0
+          ? normalizedRows.map((r) => {
+              const padded = r.slice(0, colCount);
+              while (padded.length < colCount) padded.push('');
+              return padded;
+            })
+          : [
+              ['列 1', '列 2', '列 3'],
+              ['', '', ''],
+              ['', '', ''],
+            ];
+      const colWidths = Array.isArray(raw.colWidths)
+        ? raw.colWidths
+            .slice(0, colCount)
+            .map((w) => (isNum(w) && w >= 60 ? Math.round(w) : 140))
+        : undefined;
+      const item: TableItem = {
+        id,
+        type: 'table',
+        x,
+        y,
+        width: Math.max(240, width),
+        title: typeof raw.title === 'string' ? raw.title : '',
+        color,
+        hasHeaderRow: raw.hasHeaderRow !== false,
+        striped: flag(raw.striped, false),
+        rows,
+        ...(colWidths && colWidths.length === colCount ? { colWidths } : {}),
       };
       return item;
     }

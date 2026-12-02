@@ -152,11 +152,22 @@ export interface ListItem extends BaseBoardItem {
   entries: ListEntry[];
 }
 
+export interface TableItem extends BaseBoardItem {
+  type: 'table';
+  title?: string;
+  color?: ListCardColor;
+  hasHeaderRow?: boolean;
+  striped?: boolean;
+  rows: string[][];
+  colWidths?: number[];
+}
+
 export type BoardItem =
   | MindMapNodeItem
   | StickyNoteItem
   | TextItem
   | ListItem
+  | TableItem
   | ImageItem
   | VideoItem
   | LinkItem;
@@ -214,6 +225,7 @@ export type ToolType =
   | 'mindmap'
   | 'sticky'
   | 'list'
+  | 'table'
   | 'text'
   | 'image'
   | 'video'

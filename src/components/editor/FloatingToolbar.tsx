@@ -1544,6 +1544,113 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
         </>
       )}
 
+      {selectedItem.type === 'table' && (
+        <>
+          <div className="flex items-center gap-1 pr-1.5 border-r border-white/15">
+            {(Object.keys(LIST_CARD_COLORS) as ListCardColor[]).map((c) => (
+              <button
+                key={c}
+                onClick={() =>
+                  onCommitChange(
+                    board.items.map((i) =>
+                      i.id === selectedItem.id && i.type === 'table' ? { ...i, color: c } : i
+                    )
+                  )
+                }
+                title={LIST_CARD_COLORS[c].label}
+                style={{ backgroundColor: LIST_CARD_COLORS[c].accent }}
+                className={`w-4 h-4 rounded-full transition cursor-pointer ${
+                  (selectedItem.color || 'purple') === c
+                    ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-900 scale-110'
+                    : 'hover:scale-110 opacity-85'
+                }`}
+              />
+            ))}
+          </div>
+
+          <button
+            onClick={() =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'table'
+                    ? { ...i, hasHeaderRow: i.hasHeaderRow === false }
+                    : i
+                )
+              )
+            }
+            title="切换表头行"
+            className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
+              selectedItem.hasHeaderRow !== false
+                ? 'bg-sky-500 text-white'
+                : 'hover:bg-white/10 text-slate-200'
+            }`}
+          >
+            表头
+          </button>
+
+          <button
+            onClick={() =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'table'
+                    ? { ...i, striped: !i.striped }
+                    : i
+                )
+              )
+            }
+            title="切换斑马纹"
+            className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
+              selectedItem.striped
+                ? 'bg-sky-500 text-white'
+                : 'hover:bg-white/10 text-slate-200'
+            }`}
+          >
+            斑马纹
+          </button>
+
+          <div className="flex items-center gap-1 pl-1 border-l border-white/15">
+            <button
+              onClick={() =>
+                onCommitChange(
+                  board.items.map((i) => {
+                    if (i.id !== selectedItem.id || i.type !== 'table') return i;
+                    const cols = Math.max(1, i.rows[0]?.length || 1);
+                    return { ...i, rows: [...i.rows, Array.from({ length: cols }, () => '')] };
+                  })
+                )
+              }
+              title="添加一行"
+              className="px-2 py-1 rounded hover:bg-white/10 text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+            >
+              + 行
+            </button>
+            <button
+              onClick={() =>
+                onCommitChange(
+                  board.items.map((i) => {
+                    if (i.id !== selectedItem.id || i.type !== 'table') return i;
+                    const cols = Math.max(1, i.rows[0]?.length || 1);
+                    const hasHdr = i.hasHeaderRow !== false;
+                    return {
+                      ...i,
+                      width: Math.min(960, i.width + 110),
+                      rows: i.rows.map((r, rIdx) => [
+                        ...r,
+                        hasHdr && rIdx === 0 ? `列 ${cols + 1}` : '',
+                      ]),
+                    };
+                  })
+                )
+              }
+              title="添加一列"
+              className="px-2 py-1 rounded hover:bg-white/10 text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+            >
+              + 列
+            </button>
+          </div>
+        </>
+      )}
+
       <button
         onClick={() => onDuplicateItem(selectedItem)}
         title="复制 (Ctrl+D)"
