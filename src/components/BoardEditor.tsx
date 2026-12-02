@@ -4347,7 +4347,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                                   e.stopPropagation();
                                   setLightboxUrl(m.url);
                                 }}
-                                className="w-full h-28 object-cover rounded-lg border border-black/10 cursor-zoom-in"
+                                className="w-full max-h-36 object-contain rounded-lg border border-black/10 cursor-zoom-in"
                                 draggable={false}
                               />
                             ) : (
@@ -4845,21 +4845,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     e.stopPropagation();
                     setLightboxUrl(item.url);
                   }}
-                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden flex flex-col ${
-                    isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
+                  className={`group absolute pointer-events-auto bg-transparent rounded-2xl overflow-hidden ${
+                    isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'shadow-md hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
                   <img
                     src={item.url}
                     alt={item.caption || '图片'}
-                    className="w-full flex-1 object-cover min-h-0"
+                    className="w-full h-full object-contain"
                     draggable={false}
                   />
-                  {item.caption && (
-                    <div className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 truncate">
-                      {item.caption}
-                    </div>
-                  )}
                   <div
                     onPointerDown={(e) => {
                       e.stopPropagation();
