@@ -116,14 +116,14 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               placeholder="输入同步口令"
               autoComplete="current-password"
               disabled={submitting}
-              className="w-full pl-8 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 focus:outline-none text-xs placeholder:text-slate-400 dark:text-slate-500 disabled:bg-slate-50 dark:bg-slate-900 transition"
+              className="w-full pl-8 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 focus:outline-none text-xs placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-50 dark:disabled:bg-slate-800 transition"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               title={showPassword ? '隐藏口令' : '显示口令'}
               aria-label={showPassword ? '隐藏口令' : '显示口令'}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 transition cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="w-3.5 h-3.5" />
@@ -202,10 +202,22 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
         <p className="text-[11px] text-slate-400 dark:text-slate-500" title={status.lastSyncAt ? formatSyncTime(status.lastSyncAt) : undefined}>
           上次同步：{formatSyncRelative(status.lastSyncAt)}
         </p>
-        <span className="flex items-center gap-1 text-[10px] text-emerald-600">
-          <Check className="w-3 h-3 shrink-0" />
-          已登录
-        </span>
+        {status.state === 'error' ? (
+          <span className="flex items-center gap-1 text-[10px] text-rose-600 dark:text-rose-400">
+            <AlertCircle className="w-3 h-3 shrink-0" />
+            同步异常
+          </span>
+        ) : status.state === 'offline' ? (
+          <span className="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500">
+            <CloudOff className="w-3 h-3 shrink-0" />
+            离线中
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 text-[10px] text-emerald-600">
+            <Check className="w-3 h-3 shrink-0" />
+            已登录
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -240,7 +252,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             <button
               type="button"
               onClick={() => setConfirmDisable(false)}
-              className="flex-1 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer"
+              className="flex-1 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer"
             >
               取消
             </button>
@@ -250,7 +262,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             type="button"
             onClick={() => setConfirmDisable(true)}
             title="退出云同步（本地与云端数据均保留）"
-            className="py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <CloudOff className="w-3.5 h-3.5" />
             退出

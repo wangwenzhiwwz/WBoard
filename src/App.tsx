@@ -478,10 +478,18 @@ export function App() {
                 // effects stay registered and no extra cycle is scheduled.
                 continue;
               } catch (loginErr) {
-                const msg =
-                  loginErr instanceof SyncError && loginErr.status === 401
-                    ? '云同步口令已失效，请重新登录'
-                    : '自动重新登录失败';
+                const isInvalidAuth =
+                  loginErr instanceof SyncError && loginErr.status === 401;
+                if (isInvalidAuth) {
+                  clearSyncConfig();
+                  syncConfigRef.current = null;
+                  lastSyncFinishRef.current = 0;
+                  lastSyncFingerprintRef.current = '';
+                  setSyncConfig(null);
+                }
+                const msg = isInvalidAuth
+                  ? '云同步口令已失效，请重新登录'
+                  : '自动重新登录失败';
                 settle(() => setSyncStatus({ state: 'error', message: msg }));
                 return;
               }
