@@ -30,7 +30,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
 }) => {
   const [playing, setPlaying] = useState(false);
   const resolvedId = youtubeId ?? extractYouTubeId(url);
-  const frameClass = fill ? 'w-full h-full' : 'w-full aspect-video';
+  const frameClass = fill ? 'w-full h-full' : 'w-full aspect-video rounded-lg';
 
   if (resolvedId) {
     const watchUrl = getYouTubeWatchUrl(resolvedId);
@@ -38,7 +38,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
     if (playing) {
       return (
         <div
-          className={`relative ${frameClass} rounded-lg overflow-hidden bg-black`}
+          className={`relative ${frameClass} overflow-hidden bg-black`}
           onPointerDown={stop}
         >
           <iframe
@@ -78,7 +78,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
 
     return (
       <div
-        className={`group/yt relative ${frameClass} rounded-lg overflow-hidden bg-slate-900 select-none`}
+        className={`group/yt relative ${frameClass} overflow-hidden bg-slate-900 select-none`}
         onDoubleClick={(e) => {
           e.stopPropagation();
           setPlaying(true);
@@ -138,7 +138,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
   if (isDirectVideoUrl(url)) {
     return (
       <div
-        className={`relative ${frameClass} rounded-lg overflow-hidden bg-black`}
+        className={`relative ${frameClass} overflow-hidden bg-black`}
         onPointerDown={stop}
       >
         <video

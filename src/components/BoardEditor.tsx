@@ -1773,10 +1773,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const vidItem: BoardItem = {
           id: generateId('vid'),
           type: 'video',
-          x: Math.round(center.x - 240),
-          y: Math.round(center.y - 145),
-          width: 480,
-          height: 290,
+          x: Math.round(center.x - 220),
+          y: Math.round(center.y - 136),
+          width: 440,
+          height: 272,
           url: text,
           youtubeId: ytId,
           title: 'YouTube 视频',
@@ -1807,10 +1807,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const vidItem: BoardItem = {
           id: generateId('vid'),
           type: 'video',
-          x: Math.round(center.x - 240),
-          y: Math.round(center.y - 145),
-          width: 480,
-          height: 290,
+          x: Math.round(center.x - 220),
+          y: Math.round(center.y - 136),
+          width: 440,
+          height: 272,
           url: text,
           youtubeId: null,
           title: '视频链接',
@@ -1828,10 +1828,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const linkItem: BoardItem = {
           id: generateId('link'),
           type: 'link',
-          x: Math.round(center.x - 160),
-          y: Math.round(center.y - 70),
-          width: 320,
-          height: 140,
+          x: Math.round(center.x - 140),
+          y: Math.round(center.y - 34),
+          width: 280,
+          height: 68,
           url: siteUrl,
           title: getSiteHostname(siteUrl),
           siteName: getSiteHostname(siteUrl),
@@ -2512,11 +2512,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           items: cur.items.map((item) => {
             if (item.id !== d.itemId) return item;
             if (item.type === 'video') {
-              const nextW = Math.max(240, Math.round((d.origW || 480) + dx));
-              // Maintain 16:9 aspect ratio by default (+34px header bar); hold Shift for free resize
+              const nextW = Math.max(240, Math.round((d.origW || 440) + dx));
+              // Maintain 16:9 aspect ratio by default (+24px top bar); hold Shift for free resize
               const nextH = e.shiftKey
-                ? Math.max(160, Math.round((d.origH || 290) + dy))
-                : Math.round((nextW - 16) * (9 / 16) + 42);
+                ? Math.max(150, Math.round((d.origH || 272) + dy))
+                : Math.round(nextW * (9 / 16) + 24);
               return { ...item, width: nextW, height: nextH };
             }
             const nextW = Math.max(150, Math.round((d.origW || 200) + dx));
@@ -2977,10 +2977,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const vidItem: BoardItem = {
           id: generateId('vid'),
           type: 'video',
-          x: Math.round(pos.x - 240),
-          y: Math.round(pos.y - 145),
-          width: 480,
-          height: 290,
+          x: Math.round(pos.x - 220),
+          y: Math.round(pos.y - 136),
+          width: 440,
+          height: 272,
           url: payload.url,
           youtubeId: payload.youtubeId,
           title: payload.title || (payload.youtubeId ? 'YouTube 视频' : '视频链接'),
@@ -2991,10 +2991,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const linkItem: BoardItem = {
           id: generateId('link'),
           type: 'link',
-          x: Math.round(pos.x - 160),
-          y: Math.round(pos.y - 70),
-          width: 320,
-          height: 140,
+          x: Math.round(pos.x - 140),
+          y: Math.round(pos.y - 40),
+          width: 280,
+          height: payload.description ? 112 : 68,
           url: payload.url,
           title: payload.title,
           description: payload.description,
@@ -4629,7 +4629,6 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     left: item.x,
                     top: item.y,
                     width: item.width,
-                    minHeight: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
                   onDoubleClick={(e) => {
@@ -4768,7 +4767,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="flex h-full w-full flex-col gap-2 p-3.5 select-none">
+                    <div className="flex w-full flex-col gap-1.5 p-3 select-none">
                       <div className="flex items-start gap-2.5">
                         <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
                           <Globe className="w-4 h-4 text-slate-400" />
@@ -4864,16 +4863,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : 'hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
-                  {/* Dedicated top drag handle bar so playing videos can always be dragged */}
-                  <div className="h-7 px-2.5 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700/70 cursor-grab active:cursor-grabbing shrink-0 select-none">
+                  {/* Compact 24px top drag handle bar so playing videos can always be dragged without excess padding */}
+                  <div className="h-6 px-2.5 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700/70 cursor-grab active:cursor-grabbing shrink-0 select-none">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      <Video className="w-3 h-3 text-rose-500 shrink-0" />
                       <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
                         {item.title || '视频卡片'}
                       </span>
                     </div>
                   </div>
-                  <div className="flex-1 min-h-0 p-2">
+                  <div className="flex-1 min-h-0">
                     <YouTubeCard
                       url={item.url}
                       youtubeId={item.youtubeId}
