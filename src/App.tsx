@@ -727,10 +727,42 @@ export function App() {
   const editingTemplate = templates.find((t) => t.id === editingTemplateId) || null;
 
   // Every board is a hybrid canvas — no type has to be chosen up front.
-  const handleCreateBoard = (title: string) => {
+  const handleCreateBoard = (title: string, folder?: string) => {
     const newBoard = createBlankBoard(title, 'hybrid');
+    if (folder?.trim()) {
+      newBoard.folder = folder.trim();
+    }
     setBoards((prev) => [newBoard, ...prev]);
     setActiveBoardId(newBoard.id);
+  };
+
+  const handleMoveBoardToFolder = (boardId: string, folder?: string) => {
+    const nextFolder = folder?.trim() || undefined;
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id === boardId ? { ...b, folder: nextFolder, updatedAt: Date.now() } : b
+      )
+    );
+  };
+
+  const handleRenameFolder = (oldName: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === oldName) return;
+    const now = Date.now();
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.folder === oldName ? { ...b, folder: trimmed, updatedAt: now } : b
+      )
+    );
+  };
+
+  const handleDeleteFolder = (folderName: string) => {
+    const now = Date.now();
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.folder === folderName ? { ...b, folder: undefined, updatedAt: now } : b
+      )
+    );
   };
 
   const handleUpdateBoard = useCallback((updated: Board) => {
@@ -999,6 +1031,9 @@ export function App() {
         templates={templates}
         onOpenBoard={setActiveBoardId}
         onCreateBoard={handleCreateBoard}
+        onMoveBoardToFolder={handleMoveBoardToFolder}
+        onRenameFolder={handleRenameFolder}
+        onDeleteFolder={handleDeleteFolder}
         onToggleStar={handleToggleStar}
         onRenameBoard={handleRenameBoard}
         onDuplicateBoard={handleDuplicateBoard}

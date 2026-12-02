@@ -211,6 +211,7 @@ export interface Board {
   id: string;
   title: string;
   description?: string;
+  folder?: string;
   starred: boolean;
   trashed?: boolean;
   category: 'mindmap' | 'whiteboard' | 'hybrid';

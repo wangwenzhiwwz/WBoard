@@ -413,6 +413,7 @@ export function normalizeBoard(
     connectors: normalizeConnectors(raw.connectors, itemIds),
   };
   if (typeof raw.description === 'string') board.description = raw.description;
+  if (typeof raw.folder === 'string' && raw.folder.trim()) board.folder = raw.folder.trim();
   // Mind map theme + branch style
   const theme = raw.mindmapTheme;
   if (theme === 'default' || theme === 'business' || theme === 'fresh' || theme === 'dark') {
