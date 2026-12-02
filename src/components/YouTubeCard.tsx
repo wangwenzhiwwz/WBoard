@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, PlaySquare, ExternalLink, Film, Link2 } from 'lucide-react';
+import { Play, ExternalLink, Film, Link2 } from 'lucide-react';
 import {
   extractYouTubeId,
   getYouTubeEmbedUrl,
@@ -7,6 +7,21 @@ import {
   getYouTubeWatchUrl,
   isDirectVideoUrl,
 } from '../utils/media';
+
+const YouTubeIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-3' }) => (
+  <svg viewBox="0 0 24 17" className={className} aria-hidden="true">
+    <path
+      d="M23.5 2.66A3.01 3.01 0 0 0 21.38.53C19.5 0 12 0 12 0S4.5 0 2.62.53A3.01 3.01 0 0 0 .5 2.66 31.4 31.4 0 0 0 0 8.5a31.4 31.4 0 0 0 .5 5.84 3.01 3.01 0 0 0 2.12 2.13C4.5 17 12 17 12 17s7.5 0 9.38-.53a3.01 3.01 0 0 0 2.12-2.13A31.4 31.4 0 0 0 24 8.5a31.4 31.4 0 0 0-.5-5.84Z"
+      fill="#FF0000"
+    />
+    <path d="M9.6 12.14V4.86L15.84 8.5 9.6 12.14Z" fill="#FFFFFF" />
+  </svg>
+);
+
+const GLASS_OVERLAY_BTN =
+  'bg-slate-900/45 hover:bg-slate-900/65 text-white backdrop-blur-md border border-white/20 shadow-sm transition cursor-pointer';
+const GLASS_OVERLAY_BADGE =
+  'bg-slate-900/45 text-white backdrop-blur-md border border-white/20 shadow-sm';
 
 interface YouTubeCardProps {
   url: string;
@@ -56,7 +71,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
               setPlaying(false);
             }}
             title="退出播放回到封面"
-            className="absolute top-1.5 left-1.5 z-10 px-2 py-1 rounded-md bg-black/70 hover:bg-black/90 text-white text-[10px] font-medium backdrop-blur-xs transition cursor-pointer"
+            className={`absolute top-2 left-2 z-10 px-2.5 py-1 rounded-lg text-[10px] font-medium ${GLASS_OVERLAY_BTN}`}
           >
             停止播放
           </button>
@@ -67,9 +82,9 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
             onPointerDown={stop}
             onClick={stop}
             title="在 YouTube 打开"
-            className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-md bg-black/70 hover:bg-black/90 text-white text-[10px] font-medium backdrop-blur-xs transition cursor-pointer"
+            className={`absolute top-2 right-2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-medium ${GLASS_OVERLAY_BTN}`}
           >
-            <PlaySquare className="w-3 h-3 text-rose-400" />
+            <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
             在 YouTube 打开
           </a>
         </div>
@@ -101,14 +116,16 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
             title="点击播放视频"
             className={`${
               compact ? 'w-9 h-9' : 'w-12 h-12'
-            } pointer-events-auto rounded-full bg-rose-600/95 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg hover:scale-110 transition cursor-pointer`}
+            } pointer-events-auto rounded-full flex items-center justify-center shadow-lg hover:scale-110 ${GLASS_OVERLAY_BTN}`}
           >
             <Play className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} ml-0.5`} fill="currentColor" />
           </button>
         </div>
 
-        <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-semibold flex items-center gap-1 backdrop-blur-xs pointer-events-none">
-          <PlaySquare className="w-3 h-3 text-rose-400" />
+        <div
+          className={`absolute top-2 left-2 px-2 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 pointer-events-none ${GLASS_OVERLAY_BADGE}`}
+        >
+          <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
           YouTube
         </div>
 
@@ -120,9 +137,9 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           onPointerDown={stop}
           onClick={stop}
           title="在 YouTube 打开"
-          className="absolute top-1.5 right-1.5 flex items-center gap-1 px-2 py-1 rounded-md bg-black/70 hover:bg-black/90 text-white text-[10px] font-medium backdrop-blur-xs shadow-sm transition cursor-pointer"
+          className={`absolute top-2 right-2 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-medium ${GLASS_OVERLAY_BTN}`}
         >
-          <PlaySquare className="w-3 h-3 text-rose-400" />
+          <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
           打开
         </a>
 
@@ -153,7 +170,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           onPointerDown={stop}
           onClick={stop}
           title="在新窗口打开"
-          className="absolute top-1.5 right-1.5 z-10 p-1.5 rounded-md bg-black/65 hover:bg-black/90 text-white backdrop-blur-xs transition cursor-pointer"
+          className={`absolute top-2 right-2 z-10 p-1.5 rounded-lg ${GLASS_OVERLAY_BTN}`}
         >
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
