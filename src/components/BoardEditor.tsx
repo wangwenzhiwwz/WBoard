@@ -3865,10 +3865,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     isSnapTarget
                       ? 'ring-2 ring-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.16)] bg-emerald-50/50 dark:bg-emerald-500/15'
                       : isSelected
-                      ? `ring-2 ${legacy.ring} ${
+                      ? `ring-[1.5px] ${legacy.ring} ${
                           isRoot
-                            ? 'ring-offset-2'
-                            : 'bg-white/95 dark:bg-slate-800/95 shadow-xs'
+                            ? 'shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
+                            : 'bg-white/95 dark:bg-slate-800/95 shadow-[0_0_0_2px_rgba(139,92,246,0.1)]'
                         }`
                       : isRoot
                       ? 'hover:shadow-md'
@@ -4157,7 +4157,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }}
                   className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-all ${
                     isSelected
-                      ? 'ring-2 ring-sky-500 shadow-md'
+                      ? 'ring-[1.5px] ring-sky-500/80 shadow-[0_0_0_3px_rgba(14,165,233,0.12),0_4px_12px_rgba(0,0,0,0.06)]'
                       : item.pinned
                       ? 'ring-1 ring-amber-400/70 shadow-md'
                       : 'hover:shadow-md'
@@ -4425,7 +4425,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     item.hasBg
                       ? 'bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-sm'
                       : 'hover:bg-white/40 dark:hover:bg-white/10'
-                  } ${isSelected ? 'ring-2 ring-sky-500 bg-white/75 dark:bg-slate-800/90' : ''} ${
+                  } ${isSelected ? 'ring-[1.5px] ring-sky-500/75 bg-white/80 dark:bg-slate-800/90 shadow-[0_0_0_3px_rgba(14,165,233,0.1)]' : ''} ${
                     isConnSource ? 'ring-2 ring-violet-500' : ''
                   }`}
                 >
@@ -4547,7 +4547,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     setLightboxUrl(item.url);
                   }}
                   className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden flex flex-col ${
-                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : 'hover:shadow-lg'
+                    isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
                   <img
@@ -4614,7 +4614,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
-                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''
+                    isSelected ? 'ring-[1.5px] ring-sky-500/85 shadow-[0_0_0_3px_rgba(14,165,233,0.12)]' : ''
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
                   {isEditing ? (
@@ -4838,7 +4838,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
                   className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md flex flex-col overflow-hidden ${
-                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : 'hover:shadow-lg'
+                    isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
                   {/* Compact 24px top drag handle bar so playing videos can always be dragged without excess padding */}

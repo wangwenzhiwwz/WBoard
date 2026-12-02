@@ -109,7 +109,7 @@ export const ListCard: React.FC<ListCardProps> = ({
           : 'bg-white border-slate-200/90 text-slate-800 shadow-md'
       } ${
         isSelected
-          ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900'
+          ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
           : 'hover:shadow-lg'
       } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
     >
