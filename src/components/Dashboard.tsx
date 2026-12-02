@@ -258,7 +258,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       );
     }
 
-    return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
+    return [...list].sort((a, b) => {
+      const starDiff = Number(Boolean(b.starred)) - Number(Boolean(a.starred));
+      if (starDiff !== 0) return starDiff;
+      return b.updatedAt - a.updatedAt;
+    });
   }, [activeTab, activeFolder, activeBoards, starredBoards, trashedBoards, searchQuery]);
 
   const handleCreateSubmit = (e: React.FormEvent) => {
