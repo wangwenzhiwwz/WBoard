@@ -4132,11 +4132,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         addMindMapChild(item, 'left');
                       }}
                       title="向左侧添加子节点"
-                      className={`absolute -left-6 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:border-violet-400 transition cursor-pointer ${
+                      className={`group/add absolute -left-4 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
-                      <Plus className="w-3 h-3" />
+                      <span className="w-2.5 h-2.5 group-hover/add:w-4 group-hover/add:h-4 rounded-full bg-violet-500/75 group-hover/add:bg-violet-600 text-white shadow-xs flex items-center justify-center transition-all duration-150">
+                        <Plus className="w-2.5 h-2.5 opacity-0 group-hover/add:opacity-100 transition-opacity duration-150" strokeWidth={2.75} />
+                      </span>
                     </button>
                   )}
 
@@ -4149,11 +4151,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         addMindMapChild(item, 'right');
                       }}
                       title="向右侧添加子节点 (Tab)"
-                      className={`absolute -right-6 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:border-violet-400 transition cursor-pointer ${
+                      className={`group/add absolute -right-4 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
-                      <Plus className="w-3 h-3" />
+                      <span className="w-2.5 h-2.5 group-hover/add:w-4 group-hover/add:h-4 rounded-full bg-violet-500/75 group-hover/add:bg-violet-600 text-white shadow-xs flex items-center justify-center transition-all duration-150">
+                        <Plus className="w-2.5 h-2.5 opacity-0 group-hover/add:opacity-100 transition-opacity duration-150" strokeWidth={2.75} />
+                      </span>
                     </button>
                   )}
 
@@ -4166,11 +4170,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         addMindMapSibling(item);
                       }}
                       title="添加并排分支 (Enter)"
-                      className={`absolute -bottom-6 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 hover:border-sky-400 transition cursor-pointer ${
+                      className={`group/add absolute -bottom-4 left-1/2 -translate-x-1/2 w-5 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     >
-                      <Plus className="w-3 h-3" />
+                      <span className="w-2.5 h-2.5 group-hover/add:w-4 group-hover/add:h-4 rounded-full bg-sky-500/75 group-hover/add:bg-sky-600 text-white shadow-xs flex items-center justify-center transition-all duration-150">
+                        <Plus className="w-2.5 h-2.5 opacity-0 group-hover/add:opacity-100 transition-opacity duration-150" strokeWidth={2.75} />
+                      </span>
                     </button>
                   )}
 
