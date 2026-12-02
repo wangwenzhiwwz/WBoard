@@ -272,19 +272,8 @@ export const ListCard: React.FC<ListCardProps> = ({
           onResizePointerDown(e);
         }}
         title="拖拽调整列表宽度"
-        className={`absolute bottom-1.5 right-1.5 w-5 h-5 cursor-ew-resize rounded-md bg-white/90 dark:bg-slate-700/90 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-500 dark:text-slate-300 transition ${
-          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-        }`}
-      >
-        <svg viewBox="0 0 12 12" className="w-3 h-3">
-          <path
-            d="M10 2L2 10M10 6L6 10"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
+        className="absolute right-0 top-3 bottom-3 w-1.5 cursor-ew-resize"
+      />
     </div>
   );
 };

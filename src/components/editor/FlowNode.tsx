@@ -246,14 +246,14 @@ export const FlowNode: React.FC<FlowNodeProps> = ({
             </button>
           ))}
 
-          {/* Bottom-right resize handle */}
+          {/* Bottom-right resize hit area */}
           <div
             onPointerDown={(e) => {
               e.stopPropagation();
               onResizePointerDown(e);
             }}
             title="拖拽调整尺寸"
-            className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-800 border-2 border-violet-500 cursor-nwse-resize z-20 shadow-xs"
+            className="absolute -right-1.5 -bottom-1.5 w-4 h-4 cursor-nwse-resize z-20"
           />
         </>
       )}

@@ -2583,10 +2583,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             if (item.id !== d.itemId) return item;
             if (item.type === 'video') {
               const nextW = Math.max(240, Math.round((d.origW || 440) + dx));
-              // Maintain 16:9 aspect ratio by default (+24px top bar); hold Shift for free resize
+              // Maintain 16:9 aspect ratio by default; hold Shift for free resize
               const nextH = e.shiftKey
-                ? Math.max(150, Math.round((d.origH || 272) + dy))
-                : Math.round(nextW * (9 / 16) + 24);
+                ? Math.max(135, Math.round((d.origH || 248) + dy))
+                : Math.round(nextW * (9 / 16));
               return { ...item, width: nextW, height: nextH };
             }
             const minW = item.type === 'table' ? 240 : item.type === 'flow' ? 80 : 150;
@@ -4454,11 +4454,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       };
                     }}
                     title="拖拽调整便签大小"
-                    className={`absolute -bottom-1 -right-1 w-2.5 h-2.5 cursor-nwse-resize transition ${
-                      isSelected
-                        ? 'bg-white border border-sky-500 rounded-[1px] opacity-100'
-                        : 'opacity-25 group-hover:opacity-80 bg-white/80 border border-slate-400 rounded-[1px]'
-                    }`}
+                    className="absolute -bottom-1 -right-1 w-4 h-4 cursor-nwse-resize"
                   />
                 </div>
               );
@@ -4654,19 +4650,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       };
                     }}
                     title="拖拽调整图片大小"
-                    className={`absolute bottom-1.5 right-1.5 w-5 h-5 cursor-nwse-resize rounded-md bg-white/90 dark:bg-slate-700/90 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
-                      isSelected ? 'opacity-100' : 'opacity-45 group-hover:opacity-100'
-                    }`}
-                  >
-                    <svg viewBox="0 0 12 12" className="w-3 h-3">
-                      <path
-                        d="M10 2L2 10M10 6L6 10"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
+                    className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize"
+                  />
                 </div>
               );
             }
@@ -4882,19 +4867,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       };
                     }}
                     title="拖拽调整链接卡片大小"
-                    className={`absolute bottom-1.5 right-1.5 w-5 h-5 cursor-nwse-resize rounded-md bg-white/90 dark:bg-slate-700/90 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
-                      isSelected ? 'opacity-100' : 'opacity-45 group-hover:opacity-100'
-                    }`}
-                  >
-                    <svg viewBox="0 0 12 12" className="w-3 h-3">
-                      <path
-                        d="M10 2L2 10M10 6L6 10"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
+                    className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize"
+                  />
                 </div>
               );
             }
@@ -4911,20 +4885,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     height: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
-                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md flex flex-col overflow-hidden ${
+                  className={`group absolute pointer-events-auto bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-md overflow-hidden ${
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
-                  {/* Compact 24px top drag handle bar so playing videos can always be dragged without excess padding */}
-                  <div className="h-6 px-2.5 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700/70 cursor-grab active:cursor-grabbing shrink-0 select-none">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Video className="w-3 h-3 text-rose-500 shrink-0" />
-                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                        {item.title || '视频卡片'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex-1 min-h-0">
+                  <div className="w-full h-full">
                     <YouTubeCard
                       url={item.url}
                       youtubeId={item.youtubeId}
@@ -4952,19 +4917,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       };
                     }}
                     title="拖拽等比调整大小（按住 Shift 可自由调整）"
-                    className={`absolute bottom-1 right-1 z-20 w-5 h-5 cursor-nwse-resize rounded-md bg-white/95 dark:bg-slate-700/95 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
-                      isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                    }`}
-                  >
-                    <svg viewBox="0 0 12 12" className="w-3 h-3">
-                      <path
-                        d="M10 2L2 10M10 6L6 10"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
+                    className="absolute bottom-0 right-0 z-20 w-4 h-4 cursor-nwse-resize"
+                  />
                 </div>
               );
             }
