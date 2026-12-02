@@ -730,6 +730,18 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     boardRef.current = board;
   }, [board]);
 
+  // Ensure existing mindmap nodes on opened boards have sufficient width for the
+  // current font metrics so single-line labels don't wrap unexpectedly.
+  useEffect(() => {
+    const needsRefit = board.items.some(
+      (i) => i.type === 'mindmap' && i.width < estimateNodeWidth(i)
+    );
+    if (needsRefit) {
+      onUpdateBoard({ ...board, items: autoLayoutMindMap(board.items) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.id]);
+
   const startEditing = useCallback(
     (id: string | null) => {
       // The click/dblclick tail of a drag is not a request to edit.
@@ -4111,7 +4123,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               // Node shape override (or theme default: rounded).
               const shape = item.shape || 'rounded';
               const shapeRadius = NODE_SHAPES[shape].radius;
-              const fontSizePx = isRoot ? 15 : item.fontSize || 14;
+              const fontSizePx = isRoot ? 17 : item.fontSize || 15;
               const fontWeight = item.bold ? 700 : isRoot ? 600 : isLevel1 ? 600 : 500;
               // Effective background/border: per-node override wins, else theme.
               const bgHex = item.bgColor || (isRoot ? themeStyle.rootBg : themeStyle.bg);
@@ -4171,7 +4183,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       : ''
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
-                  <div className={isRoot ? 'px-5 py-2.5' : 'px-2 py-0.5'}>
+                  <div className={isRoot ? 'px-5 py-2.5' : 'px-2.5 py-1'}>
                     {isEditing ? (
                       <AutoSizeTextarea
                         value={item.text}
