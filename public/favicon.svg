@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="wb-link" x1="40" y1="12" x2="8" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEDA75"/>
+      <stop offset="0.25" stop-color="#FA7E1E"/>
+      <stop offset="0.5" stop-color="#D62976"/>
+      <stop offset="0.75" stop-color="#962FBF"/>
+      <stop offset="1" stop-color="#4F5BD5"/>
+    </linearGradient>
+    <linearGradient id="wb-node" x1="40" y1="12" x2="8" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEDA75"/>
+      <stop offset="0.25" stop-color="#FA7E1E"/>
+      <stop offset="0.5" stop-color="#D62976"/>
+      <stop offset="0.75" stop-color="#962FBF"/>
+      <stop offset="1" stop-color="#4F5BD5"/>
+    </linearGradient>
+    <linearGradient id="wb-node-accent" x1="28" y1="26" x2="20" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEDA75"/>
+      <stop offset="1" stop-color="#FA7E1E"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="12" fill="#FFFFFF"/>
+  <rect x="1.5" y="1.5" width="45" height="45" rx="11.5" stroke="#E8EAED" stroke-width="1"/>
+  <path d="M10 15 L17 32 L24 21 L31 32 L38 15" fill="none" stroke="url(#wb-link)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="10" cy="15" r="4.6" fill="url(#wb-node)"/>
+  <circle cx="17" cy="32" r="4.6" fill="url(#wb-node)"/>
+  <circle cx="24" cy="21" r="5" fill="url(#wb-node-accent)"/>
+  <circle cx="31" cy="32" r="4.6" fill="url(#wb-node)"/>
+  <circle cx="38" cy="15" r="4.6" fill="url(#wb-node)"/>
+</svg>

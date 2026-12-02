@@ -1,0 +1,5043 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  MousePointer2,
+  Hand,
+  GitBranch,
+  StickyNote,
+  Type,
+  Image as ImageIcon,
+  Video,
+  Globe,
+  Share2,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Sparkles,
+  Trash2,
+  Plus,
+  Download,
+  HelpCircle,
+  X,
+  ChevronRight,
+  Star,
+  AlignLeft,
+  AlignCenterHorizontal,
+  AlignVerticalJustifyStart,
+  AlignCenterVertical,
+  LayoutGrid,
+  ThumbsUp,
+  FileImage,
+  FileCode2,
+  FileText,
+  FileJson,
+  ChevronDown,
+  ExternalLink,
+  ListTodo,
+} from 'lucide-react';
+import type {
+  Board,
+  BoardItem,
+  Connector,
+  ListCardColor,
+  ListItem,
+  MindMapNodeItem,
+  NodeColor,
+  StickyColor,
+  StickyNoteItem,
+  TextItem,
+  ToolType,
+} from '../types/board';
+import {
+  autoLayoutMindMap,
+  estimateNodeHeight,
+  estimateNodeWidth,
+  getHiddenMindMapNodeIds,
+} from '../utils/mindmapLayout';
+import {
+  buildMindMapHtmlOutline,
+  buildMindMapNodesFromOutline,
+  buildMindMapPlainOutline,
+  parseOutlineItems,
+} from '../utils/whimsicalClipboard';
+import {
+  BRANCH_PALETTE,
+  BRANCH_STYLES,
+  NODE_COLORS,
+  NODE_PRIORITIES,
+  NODE_SHAPES,
+  STICKY_COLORS,
+  MINDMAP_THEMES,
+  MINDMAP_THEME_KEYS,
+  resolveNodeTheme,
+  resolveNodeThemeDark,
+  ensureLightText,
+} from '../utils/theme';
+import { useIsDark } from '../utils/themeMode';
+import {
+  compressImageFile,
+  extractYouTubeId,
+  generateId,
+  getSiteFavicon,
+  getSiteHostname,
+  isDirectVideoUrl,
+  isImageUrl,
+  normalizeSiteUrl,
+} from '../utils/media';
+import {
+  exportBoardAsJson,
+  exportBoardAsMarkdown,
+  exportBoardAsPng,
+  exportBoardAsSvg,
+  getConnectorEndpoints,
+} from '../utils/exportBoard';
+import { MediaModal } from './MediaModal';
+import type { MediaKind, MediaPayload } from './MediaModal';
+import { YouTubeCard } from './YouTubeCard';
+import { BrandLogo } from './BrandLogo';
+import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
+import { StickyRichText } from './editor/StickyRichText';
+import { FloatingToolbar } from './editor/FloatingToolbar';
+import { ListCard } from './editor/ListCard';
+import { Minimap } from './editor/Minimap';
+import { HelpModal } from './editor/HelpModal';
+import { ThemeToggle } from './ThemeToggle';
+
+interface BoardEditorProps {
+  board: Board;
+  isTemplateMode?: boolean;
+  onUpdateBoard: (updated: Board) => void;
+  onBack: () => void;
+  onNotify?: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+  themeMode: import('../utils/themeMode').ThemeMode;
+  onThemeModeChange: (mode: import('../utils/themeMode').ThemeMode) => void;
+}
+
+interface HistorySnapshot {
+  items: BoardItem[];
+  connectors: Connector[];
+}
+
+const FONT_SIZE_CLASS: Record<TextItem['fontSize'], string> = {
+  sm: 'text-sm',
+  md: 'text-base',
+  lg: 'text-xl',
+  xl: 'text-2xl',
+};
+
+/**
+ * Builds the SVG path for a mind map branch edge given a style. Returns the `d`
+ * string and any dash pattern. `elbow` uses right-angle corners, `straight` a
+ * single line, `dashed` a curve with dashes, and `curve` a smooth bezier.
+ */
+function buildBranchPath(
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+  style: 'curve' | 'dashed' | 'elbow' | 'straight'
+): { d: string; dash?: string } {
+  const midX = (startX + endX) / 2;
+  if (style === 'elbow') {
+    return { d: `M ${startX} ${startY} H ${midX} V ${endY} H ${endX}` };
+  }
+  if (style === 'straight') {
+    return { d: `M ${startX} ${startY} L ${endX} ${endY}` };
+  }
+  return {
+    d: `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`,
+    dash: style === 'dashed' ? '6 5' : undefined,
+  };
+}
+
+/**
+ * A drag ends with a `click` on whatever sits under the pointer, and a fast
+ * double drag reads as a dblclick — which used to pop the inline editor exactly
+ * where the user had just dropped the node. Editing is suppressed briefly after
+ * a drag that actually moved something.
+ */
+const DRAG_EDIT_GRACE_MS = 350;
+
+/**
+ * A drag that starts on a bookmark card also ends with a `click` on the card's
+ * anchor, which would open the page the user was only trying to move. Clicks
+ * landing this soon after a real drag are swallowed.
+ */
+const CLICK_AFTER_DRAG_MS = 220;
+
+/**
+ * A press only becomes a drag after the pointer travels this far. Without it a
+ * normal click with a millimetre of hand jitter rewrote the board, pushed an
+ * undo snapshot and swallowed the click on link cards.
+ */
+const DRAG_START_THRESHOLD_PX = 4;
+
+interface GhostBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  borderRadius: number;
+  fontSize: number;
+  fontWeight: number;
+  emoji?: string;
+  text: string;
+  stroke: string;
+}
+
+interface GhostPreviewBase {
+  direction: 'left' | 'right';
+  ghostX: number;
+  ghostY: number;
+  ghostWidth: number;
+  ghostHeight: number;
+  borderRadius: number;
+  fontSize: number;
+  fontWeight: number;
+  emoji?: string;
+  text: string;
+  stroke: string;
+  mergeCount?: number;
+  extraGhosts?: GhostBox[];
+  layoutOverrides?: Record<string, { x: number; y: number }>;
+}
+
+/** An in-flight "reorder / insert among siblings" gesture. */
+interface SiblingDrop extends GhostPreviewBase {
+  parentId: string | null;
+  isSameParent: boolean;
+  /** Insertion index within the target sibling list (excluding the dragged node). */
+  index: number;
+}
+
+/** Shortest Euclidean distance from a point to an axis-aligned rectangle. */
+function pointToRectDistance(
+  px: number,
+  py: number,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): number {
+  const dx = Math.max(rx - px, 0, px - (rx + rw));
+  const dy = Math.max(ry - py, 0, py - (ry + rh));
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * Whimsical-style same-level column detection:
+ * Uses the branch's *connection anchor* edge (left edge for right-growing
+ * trees, right edge for left-growing trees) plus the live pointer position,
+ * so dragging a wide node below a short peer never falsely looks like
+ * "pulled right into child zone".
+ */
+function computeSiblingDrop(
+  items: BoardItem[],
+  preSnapItems: BoardItem[] | undefined,
+  dragged: MindMapNodeItem,
+  mergeTopIds: string[] | undefined,
+  curX: number,
+  dragCy: number,
+  pointerX: number,
+  pointerY: number,
+  hidden: Set<string>,
+  exclude: Set<string> | undefined
+): SiblingDrop | null {
+  const topIds = mergeTopIds && mergeTopIds.length > 0 ? mergeTopIds : [dragged.id];
+  const topSet = new Set(topIds);
+  const isMulti = topIds.length > 1;
+  const groups = new Map<
+    string,
+    { parentId: string; direction: 'left' | 'right'; siblings: MindMapNodeItem[] }
+  >();
+
+  for (const item of items) {
+    if (
+      item.type !== 'mindmap' ||
+      !item.parentId ||
+      item.id === dragged.id ||
+      topSet.has(item.id) ||
+      hidden.has(item.id) ||
+      (exclude?.has(item.id) ?? false)
+    ) {
+      continue;
+    }
+    const dir: 'left' | 'right' = item.direction || 'right';
+    const key = `${item.parentId}:${dir}`;
+    let grp = groups.get(key);
+    if (!grp) {
+      grp = { parentId: item.parentId, direction: dir, siblings: [] };
+      groups.set(key, grp);
+    }
+    grp.siblings.push(item);
+  }
+
+  let bestCandidate: { plan: SiblingDrop; score: number } | null = null;
+
+  for (const grp of groups.values()) {
+    const parentNode = items.find(
+      (i): i is MindMapNodeItem => i.type === 'mindmap' && i.id === grp.parentId
+    );
+    if (!parentNode) continue;
+
+    const isSameParent =
+      !isMulti &&
+      grp.parentId === dragged.parentId &&
+      (parentNode.parentId !== null || grp.direction === (dragged.direction || 'right'));
+
+    const siblings = grp.siblings.sort((a, b) => a.y - b.y);
+    const heights = siblings.map((s) => estimateNodeHeight(s));
+    const colLeft = Math.min(...siblings.map((s) => s.x));
+    const colRight = Math.max(...siblings.map((s) => s.x + s.width));
+    const dir = grp.direction;
+
+    // Anchor alignment: right-growing trees align on the left edge; left-growing on the right edge
+    const colAnchorX = dir === 'right' ? colLeft : colRight;
+    const dragAnchorX = dir === 'right' ? curX : curX + dragged.width;
+    const anchorDist = Math.abs(dragAnchorX - colAnchorX);
+    const pointerInCol = pointerX >= colLeft - 48 && pointerX <= colRight + 16;
+
+    if (anchorDist > 80 && !pointerInCol) continue;
+
+    // Exit same-level ONLY when the pointer itself clearly enters a sibling's
+    // child-expansion port (outward side of that node, aligned with its row)
+    let pointerInChildPort = false;
+    for (let i = 0; i < siblings.length; i++) {
+      const s = siblings[i];
+      const sh = heights[i];
+      if (pointerY >= s.y - 10 && pointerY <= s.y + sh + 10) {
+        if (dir === 'right' && pointerX > s.x + s.width - 6 && dragAnchorX > colAnchorX + 32) {
+          pointerInChildPort = true;
+          break;
+        }
+        if (dir === 'left' && pointerX < s.x + 6 && dragAnchorX < colAnchorX - 32) {
+          pointerInChildPort = true;
+          break;
+        }
+      }
+    }
+    if (pointerInChildPort) continue;
+
+    const firstTop = siblings[0].y;
+    const lastIdx = siblings.length - 1;
+    const lastBottom = siblings[lastIdx].y + heights[lastIdx];
+
+    // Blend node center and live pointer Y so dense adjacent branch groups
+    // respond accurately to where the user is aiming.
+    const aimY = (dragCy + pointerY) / 2;
+
+    const topSlack = 60;
+    const bottomSlack = 85;
+    if (aimY < firstTop - topSlack || aimY > lastBottom + bottomSlack) continue;
+
+    // For a single peer from another branch, hovering directly on its center
+    // allows nesting under it; dragging above or below means same-level peer.
+    if (siblings.length === 1 && !isSameParent) {
+      const s0 = siblings[0];
+      const h0 = heights[0];
+      if (pointerY >= s0.y + 4 && pointerY <= s0.y + h0 - 4 && aimY >= s0.y && aimY <= s0.y + h0) {
+        continue;
+      }
+    }
+
+    const centers = siblings.map((s, i) => s.y + heights[i] / 2);
+    let index = centers.findIndex((c) => aimY < c);
+    if (index === -1) index = siblings.length;
+
+    if (isSameParent) {
+      // IMPORTANT: Use the pre-drag snapshot to look up dragged's original index;
+      // `items` already contains dragged's live pointer y, which would otherwise
+      // make origIndex always equal `index` and suppress same-side feedback!
+      const refItems = preSnapItems || items;
+      const allSameGroup = refItems
+        .filter(
+          (i): i is MindMapNodeItem =>
+            i.type === 'mindmap' &&
+            i.parentId === grp.parentId &&
+            (parentNode.parentId !== null || (i.direction || 'right') === dir) &&
+            !hidden.has(i.id)
+        )
+        .sort((a, b) => a.y - b.y);
+      const origIndex = allSameGroup.findIndex((i) => i.id === dragged.id);
+      if (origIndex !== -1 && index === origIndex) {
+        continue;
+      }
+    }
+
+    const lineY =
+      index === 0
+        ? siblings[0].y - 8
+        : index === siblings.length
+        ? lastBottom + 8
+        : (siblings[index - 1].y + heights[index - 1] + siblings[index].y) / 2;
+
+    // Vertical distance outside this group's [firstTop, lastBottom] envelope:
+    // ensures adjacent upper/lower parent branches never steal drops inside
+    // each other's sibling band, and cleanly split the gap at the midpoint.
+    const distToGroupY =
+      aimY < firstTop ? firstTop - aimY : aimY > lastBottom ? aimY - lastBottom : 0;
+
+    const score =
+      distToGroupY * 2.5 +
+      anchorDist * 1.1 +
+      Math.abs(aimY - lineY) * 0.25 -
+      (isSameParent ? 4 : 0);
+
+    const shapeRadius = NODE_SHAPES[dragged.shape || 'rounded'].radius;
+    const isLevel1 = parentNode.parentId === null;
+    if (!bestCandidate || score < bestCandidate.score) {
+      bestCandidate = {
+        plan: {
+          parentId: grp.parentId,
+          direction: dir,
+          isSameParent,
+          index,
+          ghostX: colLeft,
+          ghostY: lineY,
+          ghostWidth: dragged.width,
+          ghostHeight: estimateNodeHeight(dragged),
+          borderRadius: shapeRadius,
+          fontSize: dragged.fontSize || 14,
+          fontWeight: dragged.bold ? 700 : isLevel1 ? 600 : 500,
+          emoji: dragged.emoji,
+          text: dragged.text || '节点',
+          stroke:
+            NODE_COLORS[
+              parentNode.parentId === null ? dragged.color : parentNode.color
+            ]?.stroke || '#8B5CF6',
+        },
+        score,
+      };
+    }
+  }
+
+  if (!bestCandidate) return null;
+
+  // Simulate exact post-drop landing position & surrounding sibling reflow
+  const cand = bestCandidate.plan;
+  const targetParent = cand.parentId
+    ? items.find((i): i is MindMapNodeItem => i.type === 'mindmap' && i.id === cand.parentId)
+    : undefined;
+  const nextColor: NodeColor =
+    !targetParent || targetParent.parentId === null ? dragged.color : targetParent.color;
+  const updatedItems = items.map((item) => {
+    if (item.type !== 'mindmap') return item;
+    if (topSet.has(item.id)) {
+      return {
+        ...item,
+        parentId: cand.parentId,
+        direction: cand.direction,
+        color: !targetParent || targetParent.parentId === null ? item.color : nextColor,
+      };
+    }
+    if (exclude?.has(item.id)) {
+      return {
+        ...item,
+        direction: cand.direction,
+        color: !targetParent || targetParent.parentId === null ? item.color : nextColor,
+      };
+    }
+    return item;
+  });
+  const movingTopNodes = updatedItems
+    .filter((i): i is MindMapNodeItem => i.type === 'mindmap' && topSet.has(i.id))
+    .sort((a, b) => a.y - b.y);
+  const peers = updatedItems
+    .filter(
+      (i): i is MindMapNodeItem =>
+        i.type === 'mindmap' &&
+        i.parentId === cand.parentId &&
+        !topSet.has(i.id) &&
+        (!targetParent || targetParent.parentId !== null || (i.direction || 'right') === cand.direction)
+    )
+    .sort((a, b) => a.y - b.y);
+  const ordered = [...peers];
+  ordered.splice(Math.max(0, Math.min(cand.index, ordered.length)), 0, ...movingTopNodes);
+  const orderedIds = new Set(ordered.map((n) => n.id));
+  const withoutOrdered = updatedItems.filter((item) => !orderedIds.has(item.id));
+  const anchorIdx = withoutOrdered.findIndex((item) => item.id === cand.parentId);
+  const simInput = [...withoutOrdered];
+  simInput.splice(anchorIdx !== -1 ? anchorIdx + 1 : withoutOrdered.length, 0, ...ordered);
+  const simulated = keepMindMapWidths(updatedItems, autoLayoutMindMap(simInput));
+
+  const layoutOverrides: Record<string, { x: number; y: number }> = {};
+  for (const it of simulated) {
+    if (it.type === 'mindmap' && !topSet.has(it.id) && !(exclude?.has(it.id) ?? false)) {
+      layoutOverrides[it.id] = { x: it.x, y: it.y };
+    }
+  }
+
+  const placed = simulated.find(
+    (it): it is MindMapNodeItem => it.id === dragged.id && it.type === 'mindmap'
+  );
+  if (placed) {
+    const extraGhosts: GhostBox[] = simulated
+      .filter(
+        (it): it is MindMapNodeItem =>
+          it.type === 'mindmap' && topSet.has(it.id) && it.id !== dragged.id
+      )
+      .map((it) => {
+        const orig = items.find((o): o is MindMapNodeItem => o.id === it.id && o.type === 'mindmap') || it;
+        const isLevel1 = targetParent?.parentId === null;
+        return {
+          x: it.x,
+          y: it.y,
+          width: it.width,
+          height: estimateNodeHeight(it),
+          borderRadius: NODE_SHAPES[orig.shape || 'rounded'].radius,
+          fontSize: orig.fontSize || 14,
+          fontWeight: orig.bold ? 700 : isLevel1 ? 600 : 500,
+          emoji: orig.emoji,
+          text: orig.text || '节点',
+          stroke:
+            NODE_COLORS[
+              !targetParent || targetParent.parentId === null ? orig.color : targetParent.color
+            ]?.stroke || '#8B5CF6',
+        };
+      });
+    return {
+      ...cand,
+      ghostX: placed.x,
+      ghostY: placed.y,
+      ghostWidth: placed.width,
+      ghostHeight: estimateNodeHeight(placed),
+      mergeCount: topIds.length > 1 ? topIds.length : undefined,
+      extraGhosts: extraGhosts.length > 0 ? extraGhosts : undefined,
+      layoutOverrides,
+    };
+  }
+  return {
+    ...cand,
+    mergeCount: topIds.length > 1 ? topIds.length : undefined,
+  };
+}
+
+function estimateItemHeight(item: BoardItem): number {
+  if (item.type === 'mindmap') return estimateNodeHeight(item);
+  if (item.type === 'list') return Math.max(100, 82 + item.entries.length * 32);
+  return item.height || 48;
+}
+
+/**
+ * `autoLayoutMindMap` re-derives every node width from its text. During a pure
+ * reorder that makes nodes visibly resize for no reason, so restore the widths
+ * the user was looking at while keeping the freshly computed positions.
+ */
+function keepMindMapWidths(before: BoardItem[], after: BoardItem[]): BoardItem[] {
+  const prevNodes = new Map<string, MindMapNodeItem>();
+  for (const item of before) {
+    if (item.type === 'mindmap') prevNodes.set(item.id, item);
+  }
+  return after.map((item) => {
+    if (item.type !== 'mindmap') return item;
+    const prev = prevNodes.get(item.id);
+    // Only preserve width if the node kept its root vs. branch role; if a root
+    // merged into a branch (or vice versa), keep the newly computed width so
+    // connectors and node edges stay aligned.
+    if (prev && (prev.parentId === null) === (item.parentId === null)) {
+      return { ...item, width: prev.width };
+    }
+    return item;
+  });
+}
+
+export const BoardEditor: React.FC<BoardEditorProps> = ({
+  board,
+  isTemplateMode = false,
+  onUpdateBoard,
+  onBack,
+  onNotify,
+  themeMode,
+  onThemeModeChange,
+}) => {
+  const isDark = useIsDark(themeMode);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [containerSize, setContainerSize] = useState({ width: 1280, height: 800 });
+
+  const [tool, setTool] = useState<ToolType>('select');
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [connectorSourceId, setConnectorSourceId] = useState<string | null>(null);
+  const [selectionBox, setSelectionBox] = useState<{
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+  } | null>(null);
+  const [snapTarget, setSnapTarget] = useState<
+    (GhostPreviewBase & { targetId: string }) | null
+  >(null);
+  const snapTargetRef = useRef<{
+    targetId: string;
+    direction: 'left' | 'right';
+  } | null>(null);
+  const [alignGuides, setAlignGuides] = useState<{
+    x?: { pos: number; from: number; to: number };
+    y?: { pos: number; from: number; to: number };
+  } | null>(null);
+  const editStartedAtRef = useRef<number>(0);
+  const titleEditCancelledRef = useRef(false);
+
+  const [mediaModal, setMediaModal] = useState<{
+    mode: MediaKind;
+    targetNodeId?: string;
+    canvasPos?: { x: number; y: number };
+  } | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const headerMenusRef = useRef<HTMLDivElement>(null);
+  const [hoverCanvasPos, setHoverCanvasPos] = useState<{ x: number; y: number } | null>(null);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(board.title);
+
+  // Undo / Redo stacks
+  const [history, setHistory] = useState<HistorySnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
+  const preDragSnapshotRef = useRef<HistorySnapshot | null>(null);
+  const preEditSnapshotRef = useRef<{ id: string; text: string; snapshot: HistorySnapshot } | null>(
+    null
+  );
+
+  // Unified clipboard for all board items (mindmap subtrees, stickies, text, images, videos, links, connectors).
+  // Synced to localStorage for cross-board paste and paired with plain-text summary in the OS clipboard.
+  const WBOARD_CLIPBOARD_KEY = 'wboard_clipboard_v1';
+  interface BoardClipboardData {
+    items: BoardItem[];
+    topMindMapIds: string[];
+    connectors: Connector[];
+    pasteCount: number;
+    plainSummary: string;
+    copiedAt: number;
+  }
+  const clipboardRef = useRef<BoardClipboardData | null>(null);
+
+  // Dragging / Panning / Resizing / Marquee state
+  const dragRef = useRef<{
+    kind: 'pan' | 'item' | 'resize' | 'marquee';
+    itemId?: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    origW?: number;
+    origH?: number;
+    moved?: boolean;
+    /** Crossed the activation threshold — only then is anything committed. */
+    activated?: boolean;
+    subtreeOrigPositions?: Map<string, { x: number; y: number }>;
+    excludeSnapIds?: Set<string>;
+    isMindMapMerge?: boolean;
+    mergeTopIds?: string[];
+  } | null>(null);
+
+  // Remember the last indicator values so an unchanged drop target costs no
+  // extra re-render on every pointermove frame.
+  const lastGuideKeyRef = useRef('');
+  const lastPlanKeyRef = useRef('');
+  const lastSnapKeyRef = useRef('');
+
+  /** True while an item is being dragged — used to hide floating chrome. */
+  const [isDragging, setIsDragging] = useState(false);
+  /** Timestamp of the last drag that actually moved something. */
+  const lastDragEndAtRef = useRef(0);
+  /** Reorder-among-siblings indicator, active only during a branch drag. */
+  const [siblingDrop, setSiblingDrop] = useState<SiblingDrop | null>(null);
+  const siblingDropRef = useRef<SiblingDrop | null>(null);
+
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  const setSelectedId = useCallback((id: string | null) => {
+    setSelectedIds(id ? [id] : []);
+  }, []);
+
+  const boardRef = useRef(board);
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+
+  const startEditing = useCallback(
+    (id: string | null) => {
+      // The click/dblclick tail of a drag is not a request to edit.
+      if (id && Date.now() - lastDragEndAtRef.current < DRAG_EDIT_GRACE_MS) return;
+      editStartedAtRef.current = Date.now();
+      if (id) {
+        const curBoard = boardRef.current;
+        const target = curBoard.items.find((i) => i.id === id);
+        if (target && 'text' in target) {
+          preEditSnapshotRef.current = {
+            id,
+            text: target.text,
+            snapshot: { items: curBoard.items, connectors: curBoard.connectors },
+          };
+        }
+      } else {
+        preEditSnapshotRef.current = null;
+      }
+      setEditingId(id);
+    },
+    []
+  );
+
+  const finishEditing = useCallback(
+    (id: string, applyMindMapLayout = false) => {
+      setEditingId(null);
+      const cur = boardRef.current;
+      const pre = preEditSnapshotRef.current;
+      preEditSnapshotRef.current = null;
+      const item = cur.items.find((i) => i.id === id);
+      const changedText = pre && pre.id === id && item && 'text' in item && item.text !== pre.text;
+
+      if (changedText && pre) {
+        setHistory((prev) => [...prev.slice(-39), pre.snapshot]);
+        setRedoStack([]);
+      }
+      if (applyMindMapLayout || item?.type === 'mindmap') {
+        const syncedItems = cur.items.map((it) =>
+          it.id === id && it.type === 'mindmap'
+            ? { ...it, width: estimateNodeWidth(it) }
+            : it
+        );
+        onUpdateBoard({
+          ...cur,
+          items: autoLayoutMindMap(syncedItems),
+          updatedAt: Date.now(),
+        });
+      } else if (changedText) {
+        onUpdateBoard({ ...cur, updatedAt: Date.now() });
+      }
+    },
+    [onUpdateBoard]
+  );
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setContainerSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Dismiss the header dropdowns when clicking anywhere outside them.
+  useEffect(() => {
+    if (!exportMenuOpen && !themeMenuOpen) return;
+    const onOutside = (e: PointerEvent) => {
+      if (!headerMenusRef.current?.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+        setThemeMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    return () => document.removeEventListener('pointerdown', onOutside, true);
+  }, [exportMenuOpen, themeMenuOpen]);
+
+  const pushSnapshot = useCallback((snapshot: HistorySnapshot) => {
+    setHistory((prev) => [...prev.slice(-39), snapshot]);
+    setRedoStack([]);
+  }, []);
+
+  const commitChange = useCallback(
+    (
+      nextItems: BoardItem[],
+      nextConnectors: Connector[] = boardRef.current.connectors,
+      recordHistory = true,
+      explicitSnapshot?: HistorySnapshot
+    ) => {
+      const cur = boardRef.current;
+      if (recordHistory) {
+        pushSnapshot(explicitSnapshot || { items: cur.items, connectors: cur.connectors });
+      }
+      onUpdateBoard({
+        ...cur,
+        items: nextItems,
+        connectors: nextConnectors,
+        updatedAt: Date.now(),
+      });
+    },
+    [onUpdateBoard, pushSnapshot]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (history.length === 0) return;
+    const cur = boardRef.current;
+    const prev = history[history.length - 1];
+    setRedoStack((r) => [...r, { items: cur.items, connectors: cur.connectors }]);
+    setHistory((h) => h.slice(0, -1));
+    onUpdateBoard({
+      ...cur,
+      items: prev.items,
+      connectors: prev.connectors,
+      updatedAt: Date.now(),
+    });
+  }, [history, onUpdateBoard]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const cur = boardRef.current;
+    const next = redoStack[redoStack.length - 1];
+    setHistory((h) => [...h, { items: cur.items, connectors: cur.connectors }]);
+    setRedoStack((r) => r.slice(0, -1));
+    onUpdateBoard({
+      ...cur,
+      items: next.items,
+      connectors: next.connectors,
+      updatedAt: Date.now(),
+    });
+  }, [redoStack, onUpdateBoard]);
+
+  const screenToCanvas = useCallback(
+    (clientX: number, clientY: number) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return { x: 0, y: 0 };
+      const { x, y, zoom } = boardRef.current.viewport;
+      return {
+        x: (clientX - rect.left - x) / zoom,
+        y: (clientY - rect.top - y) / zoom,
+      };
+    },
+    []
+  );
+
+  const getCanvasCenter = useCallback(() => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 300, y: 260 };
+    return screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }, [screenToCanvas]);
+
+  const hiddenNodeIds = useMemo(
+    () => getHiddenMindMapNodeIds(board.items),
+    [board.items]
+  );
+
+  const childCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of board.items) {
+      if (item.type === 'mindmap' && item.parentId) {
+        map.set(item.parentId, (map.get(item.parentId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [board.items]);
+
+  const selectedItem = useMemo(
+    () => board.items.find((i) => i.id === selectedId) || null,
+    [board.items, selectedId]
+  );
+
+  const selectedConnector = useMemo(
+    () => board.connectors.find((c) => c.id === selectedConnectorId) || null,
+    [board.connectors, selectedConnectorId]
+  );
+
+  // Zoom controls (declared before keyboard shortcut useEffect)
+  const setZoomAt = useCallback(
+    (newZoom: number, pivotClientX?: number, pivotClientY?: number) => {
+      const clamped = Math.min(2.4, Math.max(0.25, newZoom));
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const px = pivotClientX ?? rect.left + rect.width / 2;
+      const py = pivotClientY ?? rect.top + rect.height / 2;
+
+      const cur = boardRef.current;
+      const { x, y, zoom } = cur.viewport;
+      const canvasX = (px - rect.left - x) / zoom;
+      const canvasY = (py - rect.top - y) / zoom;
+
+      const nextX = px - rect.left - canvasX * clamped;
+      const nextY = py - rect.top - canvasY * clamped;
+
+      onUpdateBoard({
+        ...cur,
+        viewport: { x: nextX, y: nextY, zoom: clamped },
+      });
+    },
+    [onUpdateBoard]
+  );
+
+  const handleFitScreen = useCallback(() => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const cur = boardRef.current;
+    const visible = cur.items.filter((i) => !hiddenNodeIds.has(i.id));
+    if (!rect || visible.length === 0) {
+      onUpdateBoard({ ...cur, viewport: { x: 100, y: 80, zoom: 1 } });
+      return;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const item of visible) {
+      const h = estimateItemHeight(item);
+      minX = Math.min(minX, item.x);
+      minY = Math.min(minY, item.y);
+      maxX = Math.max(maxX, item.x + item.width);
+      maxY = Math.max(maxY, item.y + h);
+    }
+    const contentW = Math.max(200, maxX - minX);
+    const contentH = Math.max(200, maxY - minY);
+    const pad = 100;
+    const zoom = Math.min(
+      1.2,
+      Math.max(
+        0.3,
+        Math.min((rect.width - pad * 2) / contentW, (rect.height - pad * 2) / contentH)
+      )
+    );
+    const x = (rect.width - contentW * zoom) / 2 - minX * zoom;
+    const y = (rect.height - contentH * zoom) / 2 - minY * zoom;
+
+    onUpdateBoard({ ...cur, viewport: { x, y, zoom } });
+  }, [hiddenNodeIds, onUpdateBoard]);
+
+  // Mind map node creation helpers
+  const addMindMapChild = useCallback(
+    (
+      parent: MindMapNodeItem,
+      forcedDirection?: 'left' | 'right',
+      insertAfterNodeId?: string
+    ) => {
+      const cur = boardRef.current;
+      const dir = forcedDirection ?? parent.direction ?? 'right';
+      const existingChildren = cur.items.filter(
+        (i): i is MindMapNodeItem => i.type === 'mindmap' && i.parentId === parent.id
+      );
+      const isRoot = parent.parentId === null;
+      const color: NodeColor = isRoot
+        ? BRANCH_PALETTE[existingChildren.length % BRANCH_PALETTE.length]
+        : parent.color;
+
+      const newNode: MindMapNodeItem = {
+        id: generateId('mm'),
+        type: 'mindmap',
+        parentId: parent.id,
+        x: dir === 'left' ? parent.x - 257 : parent.x + parent.width + 72,
+        y: parent.y + existingChildren.length * 64,
+        width: 185,
+        text: '新分支节点',
+        color,
+        direction: dir,
+      };
+
+      const uncollapsed = cur.items.map((item) =>
+        item.id === parent.id && item.type === 'mindmap'
+          ? { ...item, collapsed: false }
+          : item
+      );
+
+      let nextList: BoardItem[];
+      if (insertAfterNodeId) {
+        const idx = uncollapsed.findIndex((i) => i.id === insertAfterNodeId);
+        if (idx >= 0) {
+          nextList = [
+            ...uncollapsed.slice(0, idx + 1),
+            newNode,
+            ...uncollapsed.slice(idx + 1),
+          ];
+        } else {
+          nextList = [...uncollapsed, newNode];
+        }
+      } else {
+        nextList = [...uncollapsed, newNode];
+      }
+
+      const laidOut = autoLayoutMindMap(nextList);
+      commitChange(laidOut);
+      setSelectedId(newNode.id);
+      preEditSnapshotRef.current = null;
+      editStartedAtRef.current = Date.now();
+      setEditingId(newNode.id);
+    },
+    [commitChange, setSelectedId]
+  );
+
+  const addMindMapSibling = useCallback(
+    (node: MindMapNodeItem) => {
+      if (!node.parentId) {
+        addMindMapChild(node);
+        return;
+      }
+      const parent = boardRef.current.items.find(
+        (i): i is MindMapNodeItem => i.id === node.parentId && i.type === 'mindmap'
+      );
+      if (!parent) return;
+      addMindMapChild(parent, node.direction, node.id);
+    },
+    [addMindMapChild]
+  );
+
+  const deleteItems = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const cur = boardRef.current;
+      const toDelete = new Set<string>(ids);
+      let added = true;
+      while (added) {
+        added = false;
+        for (const item of cur.items) {
+          if (
+            item.type === 'mindmap' &&
+            item.parentId &&
+            toDelete.has(item.parentId) &&
+            !toDelete.has(item.id)
+          ) {
+            toDelete.add(item.id);
+            added = true;
+          }
+        }
+      }
+      const hadMindMap = cur.items.some((i) => toDelete.has(i.id) && i.type === 'mindmap');
+      const filteredItems = cur.items.filter((i) => !toDelete.has(i.id));
+      const nextItems = hadMindMap
+        ? keepMindMapWidths(filteredItems, autoLayoutMindMap(filteredItems))
+        : filteredItems;
+      const nextConnectors = cur.connectors.filter(
+        (c) => !toDelete.has(c.fromId) && !toDelete.has(c.toId)
+      );
+      commitChange(nextItems, nextConnectors);
+      setSelectedIds((prev) => prev.filter((id) => !toDelete.has(id)));
+    },
+    [commitChange]
+  );
+
+  const deleteItem = useCallback(
+    (id: string) => {
+      deleteItems([id]);
+    },
+    [deleteItems]
+  );
+
+  const selectedItemsList = useMemo(
+    () => board.items.filter((i) => selectedIds.includes(i.id)),
+    [board.items, selectedIds]
+  );
+
+  const isSelectedSameType = useMemo(() => {
+    if (selectedItemsList.length < 2) return false;
+    const firstType = selectedItemsList[0].type;
+    return selectedItemsList.every((i) => i.type === firstType);
+  }, [selectedItemsList]);
+
+  const alignSelectedItems = useCallback(
+    (mode: 'left' | 'centerX' | 'top' | 'centerY' | 'tidy') => {
+      if (selectedItemsList.length < 2) return;
+      const selSet = new Set(selectedIds);
+      const getH = (item: BoardItem) => estimateItemHeight(item);
+
+      const posMap = new Map<string, { x: number; y: number }>();
+
+      if (mode === 'left') {
+        const minX = Math.min(...selectedItemsList.map((i) => i.x));
+        for (const item of selectedItemsList) {
+          posMap.set(item.id, { x: Math.round(minX), y: item.y });
+        }
+      } else if (mode === 'centerX') {
+        const avgCx =
+          selectedItemsList.reduce((s, i) => s + i.x + i.width / 2, 0) /
+          selectedItemsList.length;
+        for (const item of selectedItemsList) {
+          posMap.set(item.id, {
+            x: Math.round(avgCx - item.width / 2),
+            y: item.y,
+          });
+        }
+      } else if (mode === 'top') {
+        const minY = Math.min(...selectedItemsList.map((i) => i.y));
+        for (const item of selectedItemsList) {
+          posMap.set(item.id, { x: item.x, y: Math.round(minY) });
+        }
+      } else if (mode === 'centerY') {
+        const avgCy =
+          selectedItemsList.reduce((s, i) => s + i.y + getH(i) / 2, 0) /
+          selectedItemsList.length;
+        for (const item of selectedItemsList) {
+          posMap.set(item.id, {
+            x: item.x,
+            y: Math.round(avgCy - getH(item) / 2),
+          });
+        }
+      } else if (mode === 'tidy') {
+        const sorted = [...selectedItemsList].sort((a, b) =>
+          Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x
+        );
+        const startX = Math.min(...sorted.map((i) => i.x));
+        const startY = Math.min(...sorted.map((i) => i.y));
+        const cols = sorted.length <= 3 ? sorted.length : Math.ceil(Math.sqrt(sorted.length));
+        const gap = 24;
+        let curX = startX;
+        let curY = startY;
+        let rowMaxH = 0;
+
+        sorted.forEach((item, idx) => {
+          if (idx > 0 && idx % cols === 0) {
+            curX = startX;
+            curY += rowMaxH + gap;
+            rowMaxH = 0;
+          }
+          posMap.set(item.id, { x: Math.round(curX), y: Math.round(curY) });
+          curX += item.width + gap;
+          rowMaxH = Math.max(rowMaxH, getH(item));
+        });
+      }
+
+      commitChange(
+        boardRef.current.items.map((item) => {
+          if (selSet.has(item.id) && posMap.has(item.id)) {
+            const p = posMap.get(item.id)!;
+            return { ...item, x: p.x, y: p.y };
+          }
+          return item;
+        })
+      );
+    },
+    [selectedItemsList, selectedIds, commitChange]
+  );
+
+  const duplicateItems = useCallback(
+    (itemsToCopy: BoardItem[]) => {
+      if (itemsToCopy.length === 0) return;
+      const copies: BoardItem[] = itemsToCopy.map((item) => {
+        const copy: BoardItem = {
+          ...JSON.parse(JSON.stringify(item)),
+          id: generateId(item.type),
+          x: item.x + 32,
+          y: item.y + 32,
+        };
+        if (copy.type === 'mindmap') {
+          copy.parentId = null;
+          copy.width = estimateNodeWidth(copy);
+        } else if (copy.type === 'list') {
+          copy.entries = copy.entries.map((entry) => ({
+            ...entry,
+            id: generateId('le'),
+          }));
+        }
+        return copy;
+      });
+      commitChange([...boardRef.current.items, ...copies]);
+      setSelectedIds(copies.map((c) => c.id));
+    },
+    [commitChange]
+  );
+
+  const duplicateItem = useCallback(
+    (item: BoardItem) => {
+      duplicateItems([item]);
+    },
+    [duplicateItems]
+  );
+
+  const readBoardClipboard = useCallback((): BoardClipboardData | null => {
+    if (clipboardRef.current) return clipboardRef.current;
+    try {
+      const raw = localStorage.getItem(WBOARD_CLIPBOARD_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as BoardClipboardData;
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+        clipboardRef.current = parsed;
+        return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  }, []);
+
+  const writeBoardClipboard = useCallback((data: BoardClipboardData) => {
+    clipboardRef.current = data;
+    try {
+      localStorage.setItem(WBOARD_CLIPBOARD_KEY, JSON.stringify(data));
+    } catch {
+      // ignore storage quota errors (e.g. large images)
+    }
+  }, []);
+
+  /**
+   * Copies (or cuts) all currently selected items — mind map nodes with their
+   * entire subtrees, stickies, text, images, videos, links, and internal
+   * connectors — into the board clipboard + OS plain-text clipboard.
+   */
+  const copySelection = useCallback(
+    (isCut = false, clipboardData?: DataTransfer | null): boolean => {
+      const cur = boardRef.current;
+      if (selectedIds.length === 0) return false;
+
+      const selectedSet = new Set(selectedIds);
+      const selectedItems = cur.items.filter((i) => selectedSet.has(i.id));
+      if (selectedItems.length === 0) return false;
+
+      // Build parent -> children map for mind map subtree collection
+      const byParent = new Map<string, MindMapNodeItem[]>();
+      for (const n of cur.items) {
+        if (n.type !== 'mindmap' || !n.parentId) continue;
+        const list = byParent.get(n.parentId) || [];
+        list.push(n);
+        byParent.set(n.parentId, list);
+      }
+
+      const collectedIds = new Set<string>();
+      const collectSubtree = (id: string) => {
+        if (collectedIds.has(id)) return;
+        collectedIds.add(id);
+        for (const c of byParent.get(id) || []) collectSubtree(c.id);
+      };
+
+      const selectedMindNodes = selectedItems.filter(
+        (i): i is MindMapNodeItem => i.type === 'mindmap'
+      );
+      for (const n of selectedMindNodes) collectSubtree(n.id);
+      for (const item of selectedItems) {
+        if (item.type !== 'mindmap') collectedIds.add(item.id);
+      }
+
+      // Top mindmap roots within selection (exclude nodes whose ancestor is also selected)
+      const topMindMapIds = selectedMindNodes
+        .filter((n) => !n.parentId || !collectedIds.has(n.parentId) || !selectedSet.has(n.parentId))
+        .map((n) => n.id);
+      // Refine: a node is a top root if none of its ancestors is in selectedSet
+      const mindMapById = new Map(
+        cur.items
+          .filter((i): i is MindMapNodeItem => i.type === 'mindmap')
+          .map((n) => [n.id, n])
+      );
+      const topIds = selectedMindNodes
+        .filter((n) => {
+          let p = n.parentId;
+          const seen = new Set<string>([n.id]);
+          while (p && !seen.has(p)) {
+            if (selectedSet.has(p)) return false;
+            seen.add(p);
+            p = mindMapById.get(p)?.parentId ?? null;
+          }
+          return true;
+        })
+        .map((n) => n.id);
+
+      const copiedItems = cur.items
+        .filter((i) => collectedIds.has(i.id))
+        .map((i) => JSON.parse(JSON.stringify(i)) as BoardItem);
+
+      const copiedConnectors = cur.connectors
+        .filter((c) => collectedIds.has(c.fromId) && collectedIds.has(c.toId))
+        .map((c) => JSON.parse(JSON.stringify(c)) as Connector);
+
+      // Build Tab-indented plain-text + nested HTML <ul><li> outline for Whimsical interoperability
+      const effectiveTopIds = topIds.length > 0 ? topIds : topMindMapIds;
+      const summaryLines: string[] = [];
+      const mindPlainOutline =
+        effectiveTopIds.length > 0
+          ? buildMindMapPlainOutline(effectiveTopIds, mindMapById, byParent, collectedIds)
+          : '';
+      if (mindPlainOutline) summaryLines.push(mindPlainOutline);
+      const htmlOutline =
+        effectiveTopIds.length > 0
+          ? buildMindMapHtmlOutline(effectiveTopIds, mindMapById, byParent, collectedIds)
+          : '';
+
+      for (const item of copiedItems) {
+        if (item.type === 'sticky' || item.type === 'text') {
+          if (item.text.trim()) summaryLines.push(item.text.trim());
+        } else if (item.type === 'list') {
+          if (item.title.trim()) summaryLines.push(item.title.trim());
+          item.entries.forEach((entry, idx) => {
+            const prefix =
+              item.listType === 'checklist'
+                ? `- [${entry.checked ? 'x' : ' '}] `
+                : item.listType === 'numbered'
+                ? `${idx + 1}. `
+                : '- ';
+            summaryLines.push(`${prefix}${entry.text}`);
+          });
+        } else if (item.type === 'link' || item.type === 'video') {
+          summaryLines.push(item.url);
+        } else if (item.type === 'image') {
+          summaryLines.push(item.caption || '[图片]');
+        }
+      }
+      const plainSummary = summaryLines.join('\n').trim() || '[WBoard 元素]';
+
+      writeBoardClipboard({
+        items: copiedItems,
+        topMindMapIds: effectiveTopIds,
+        connectors: copiedConnectors,
+        pasteCount: 0,
+        plainSummary,
+        copiedAt: Date.now(),
+      });
+
+      // Synchronously populate OS clipboardData when invoked from native copy/cut event
+      if (clipboardData) {
+        try {
+          clipboardData.setData('text/plain', plainSummary);
+          if (htmlOutline) clipboardData.setData('text/html', htmlOutline);
+          clipboardData.setData('application/x-wboard', '1');
+        } catch {
+          // ignore
+        }
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(plainSummary).catch(() => {});
+      }
+
+      if (isCut) {
+        const nextItems = cur.items.filter((i) => !collectedIds.has(i.id));
+        const nextConnectors = cur.connectors.filter(
+          (c) => !collectedIds.has(c.fromId) && !collectedIds.has(c.toId)
+        );
+        commitChange(nextItems, nextConnectors);
+        setSelectedIds([]);
+        onNotify?.(`已剪切 ${copiedItems.length} 个元素`, 'info');
+      } else {
+        onNotify?.(`已复制 ${copiedItems.length} 个元素`, 'info');
+      }
+
+      return true;
+    },
+    [selectedIds, commitChange, onNotify, writeBoardClipboard]
+  );
+
+  /**
+   * Pastes the WBoard clipboard:
+   * - Mind map subtrees attach as children if a single mind map node is selected
+   *   (auto-expanding it and inheriting direction/color), otherwise paste as new
+   *   roots near the viewport center.
+   * - Free items (sticky/text/image/video/link) paste with incremental offset or
+   *   near viewport center if copied from far away / another board.
+   */
+  const pasteBoardClipboard = useCallback((): boolean => {
+    const clip = readBoardClipboard();
+    if (!clip || clip.items.length === 0) return false;
+
+    const cur = boardRef.current;
+    const nextPasteCount = clip.pasteCount + 1;
+    writeBoardClipboard({ ...clip, pasteCount: nextPasteCount });
+
+    const idMap = new Map<string, string>();
+    const prefixFor = (t: BoardItem['type']) =>
+      t === 'mindmap'
+        ? 'mm'
+        : t === 'sticky'
+        ? 'stk'
+        : t === 'text'
+        ? 'txt'
+        : t === 'list'
+        ? 'lst'
+        : t === 'image'
+        ? 'img'
+        : t === 'video'
+        ? 'vid'
+        : 'link';
+
+    for (const item of clip.items) {
+      idMap.set(item.id, generateId(prefixFor(item.type)));
+    }
+
+    const topMindSet = new Set(clip.topMindMapIds);
+    const targetMind =
+      selectedIds.length === 1
+        ? cur.items.find((i): i is MindMapNodeItem => i.id === selectedIds[0] && i.type === 'mindmap')
+        : undefined;
+
+    const stepOffset = nextPasteCount * 28;
+    const center = getCanvasCenter();
+
+    // Compute delta for free items (and unattached mindmap roots) if off-screen
+    const freeOrTopItems = clip.items.filter(
+      (i) => i.type !== 'mindmap' || (!targetMind && topMindSet.has(i.id))
+    );
+    let shiftX = stepOffset;
+    let shiftY = stepOffset;
+    if (freeOrTopItems.length > 0 && !targetMind) {
+      const minX = Math.min(...freeOrTopItems.map((i) => i.x));
+      const minY = Math.min(...freeOrTopItems.map((i) => i.y));
+      const maxX = Math.max(...freeOrTopItems.map((i) => i.x + (i.width || 180)));
+      const maxY = Math.max(...freeOrTopItems.map((i) => i.y + (i.height || 52)));
+      const boxCx = (minX + maxX) / 2;
+      const boxCy = (minY + maxY) / 2;
+      // If source items are far outside current viewport (e.g. cross-board paste),
+      // bring them cleanly to the current viewport center
+      const distFromCenter = Math.hypot(boxCx - center.x, boxCy - center.y);
+      if (distFromCenter > 560) {
+        shiftX = Math.round(center.x - boxCx + (nextPasteCount - 1) * 24);
+        shiftY = Math.round(center.y - boxCy + (nextPasteCount - 1) * 24);
+      }
+    }
+
+    const newSelectionIds: string[] = [];
+    let hasMindMap = false;
+
+    const pastedItems: BoardItem[] = clip.items.map((item) => {
+      const newId = idMap.get(item.id)!;
+      if (item.type === 'mindmap') {
+        hasMindMap = true;
+        const isTop = topMindSet.has(item.id);
+        const mappedParent =
+          item.parentId && idMap.has(item.parentId) ? idMap.get(item.parentId)! : null;
+        const effectiveParent = isTop && targetMind ? targetMind.id : mappedParent;
+
+        const nextNode: MindMapNodeItem = {
+          ...item,
+          id: newId,
+          parentId: effectiveParent,
+          x: Math.round(item.x + shiftX),
+          y: Math.round(item.y + shiftY),
+          collapsed: isTop ? false : item.collapsed,
+        };
+
+        if (targetMind) {
+          const targetDir =
+            targetMind.parentId === null
+              ? targetMind.direction || 'right'
+              : targetMind.direction || 'right';
+          nextNode.direction = targetDir;
+          if (targetMind.parentId !== null) {
+            nextNode.color = targetMind.color;
+          }
+        } else if (isTop) {
+          // Ensure pasted unattached root stays a clean root
+          nextNode.parentId = null;
+        }
+
+        if (isTop) newSelectionIds.push(newId);
+        return nextNode;
+      }
+
+      newSelectionIds.push(newId);
+      if (item.type === 'list') {
+        return {
+          ...item,
+          id: newId,
+          x: Math.round(item.x + shiftX),
+          y: Math.round(item.y + shiftY),
+          entries: item.entries.map((entry) => ({
+            ...entry,
+            id: generateId('le'),
+          })),
+        };
+      }
+      return {
+        ...item,
+        id: newId,
+        x: Math.round(item.x + shiftX),
+        y: Math.round(item.y + shiftY),
+      };
+    });
+
+    const pastedConnectors: Connector[] = clip.connectors.map((c) => ({
+      ...c,
+      id: generateId('conn'),
+      fromId: idMap.get(c.fromId) || c.fromId,
+      toId: idMap.get(c.toId) || c.toId,
+    }));
+
+    // Auto-expand target mind map node if attaching under a collapsed parent
+    const baseItems = targetMind
+      ? cur.items.map((i) =>
+          i.id === targetMind.id && i.type === 'mindmap' ? { ...i, collapsed: false } : i
+        )
+      : cur.items;
+
+    const mergedItems = [...baseItems, ...pastedItems];
+    const finalItems = hasMindMap
+      ? keepMindMapWidths(mergedItems, autoLayoutMindMap(mergedItems))
+      : mergedItems;
+
+    commitChange(finalItems, [...cur.connectors, ...pastedConnectors]);
+    setSelectedIds(newSelectionIds);
+    return true;
+  }, [selectedIds, commitChange, getCanvasCenter, readBoardClipboard, writeBoardClipboard]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if (e.code === 'Space' && !isInput) {
+        e.preventDefault();
+        setSpacePressed(true);
+        return;
+      }
+
+      // Shortcuts below must never steal keys from an input/textarea, including
+      // browser zoom (Ctrl+0 / +/-) and native copy/paste/undo.
+      if (isInput) return;
+
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === '0' || e.code === 'Digit0') {
+          e.preventDefault();
+          setZoomAt(1);
+          return;
+        }
+        if (e.key === '=' || e.key === '+') {
+          e.preventDefault();
+          setZoomAt(boardRef.current.viewport.zoom + 0.15);
+          return;
+        }
+        if (e.key === '-') {
+          e.preventDefault();
+          setZoomAt(boardRef.current.viewport.zoom - 0.15);
+          return;
+        }
+      }
+
+      const cur = boardRef.current;
+
+      // Undo / Redo
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+
+      // Duplicate selected items (Ctrl/Cmd + D)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        if (selectedItemsList.length > 0) {
+          duplicateItems(selectedItemsList);
+        }
+        return;
+      }
+
+      // Ctrl/Cmd + C / X / V are handled by native `copy`, `cut`, and `paste`
+      // events below so `e.clipboardData` works synchronously with custom MIME types.
+
+      // Select all visible items (Ctrl/Cmd + A)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelectedIds(
+          cur.items.filter((i) => !hiddenNodeIds.has(i.id)).map((i) => i.id)
+        );
+        setSelectedConnectorId(null);
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setSelectedId(null);
+        setSelectedConnectorId(null);
+        setConnectorSourceId(null);
+        setEditingId(null);
+        setExportMenuOpen(false);
+        setTool('select');
+        return;
+      }
+
+      // Tool shortcuts
+      if (!e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'v') setTool('select');
+        else if (k === 'h') setTool('hand');
+        else if (k === 'm') setTool('mindmap');
+        else if (k === 's') setTool('sticky');
+        else if (k === 'k') setTool('list');
+        else if (k === 't') setTool('text');
+        else if (k === 'l') setTool('link');
+        else if (k === 'c') setTool('connector');
+        else if (k === 'f') handleFitScreen();
+        else if (k === '?') setShowHelp((v) => !v);
+      }
+
+      // Arrow keys: Mindmap navigation OR nudge selected non-mindmap items
+      if (
+        selectedIds.length > 0 &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight')
+      ) {
+        if (selectedIds.length === 1) {
+          const item = cur.items.find((i) => i.id === selectedIds[0]);
+          if (item?.type === 'mindmap') {
+            e.preventDefault();
+            const visibleNodes = cur.items.filter(
+              (i): i is MindMapNodeItem => i.type === 'mindmap' && !hiddenNodeIds.has(i.id)
+            );
+            const children = visibleNodes.filter((n) => n.parentId === item.id);
+            const siblings = item.parentId
+              ? visibleNodes.filter(
+                  (n) => n.parentId === item.parentId && n.direction === item.direction
+                )
+              : [];
+
+            if (e.key === 'ArrowRight') {
+              if (item.parentId === null) {
+                const rightChild = children.find((c) => c.direction !== 'left');
+                if (rightChild) setSelectedId(rightChild.id);
+              } else if (item.direction === 'left') {
+                setSelectedId(item.parentId);
+              } else if (children.length > 0) {
+                setSelectedId(children[0].id);
+              }
+            } else if (e.key === 'ArrowLeft') {
+              if (item.parentId === null) {
+                const leftChild = children.find((c) => c.direction === 'left');
+                if (leftChild) setSelectedId(leftChild.id);
+              } else if (item.direction !== 'left') {
+                setSelectedId(item.parentId);
+              } else if (children.length > 0) {
+                setSelectedId(children[0].id);
+              }
+            } else if (e.key === 'ArrowUp' && siblings.length > 1) {
+              const idx = siblings.findIndex((s) => s.id === item.id);
+              if (idx > 0) setSelectedId(siblings[idx - 1].id);
+            } else if (e.key === 'ArrowDown' && siblings.length > 1) {
+              const idx = siblings.findIndex((s) => s.id === item.id);
+              if (idx >= 0 && idx < siblings.length - 1) setSelectedId(siblings[idx + 1].id);
+            }
+            return;
+          }
+        }
+
+        // Nudge selected free items
+        const hasNonMindMap = selectedItemsList.some((i) => i.type !== 'mindmap');
+        if (hasNonMindMap) {
+          e.preventDefault();
+          const step = e.shiftKey ? 16 : 4;
+          const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+          const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+          const selSet = new Set(selectedIds);
+          commitChange(
+            cur.items.map((i) =>
+              selSet.has(i.id) && i.type !== 'mindmap'
+                ? { ...i, x: i.x + dx, y: i.y + dy }
+                : i
+            )
+          );
+          return;
+        }
+      }
+
+      // MindMap & Item shortcuts
+      if (selectedIds.length > 0) {
+        if (selectedIds.length === 1) {
+          const item = cur.items.find((i) => i.id === selectedIds[0]);
+          if (item?.type === 'mindmap') {
+            if (e.key === 'Tab') {
+              e.preventDefault();
+              addMindMapChild(item);
+              return;
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addMindMapSibling(item);
+              return;
+            }
+          }
+        }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          deleteItems(selectedIds);
+        }
+      } else if (selectedConnectorId && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        commitChange(
+          cur.items,
+          cur.connectors.filter((c) => c.id !== selectedConnectorId)
+        );
+        setSelectedConnectorId(null);
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setSpacePressed(false);
+      }
+    };
+
+    // A lost keyup (Alt+Tab, window blur, tab hidden) must not leave the canvas
+    // stuck in pan mode forever.
+    const releaseSpace = () => setSpacePressed(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseSpace);
+    document.addEventListener('visibilitychange', releaseSpace);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseSpace);
+      document.removeEventListener('visibilitychange', releaseSpace);
+    };
+  }, [
+    selectedIds,
+    selectedItemsList,
+    selectedConnectorId,
+    hiddenNodeIds,
+    handleUndo,
+    handleRedo,
+    handleFitScreen,
+    setZoomAt,
+    setSelectedId,
+    addMindMapChild,
+    addMindMapSibling,
+    duplicateItems,
+    deleteItems,
+    commitChange,
+    onNotify,
+  ]);
+
+  // Global Copy / Cut / Paste handlers (synchronous ClipboardEvent with custom MIME + OS fallback)
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      return Boolean(
+        el &&
+          (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      );
+    };
+
+    const onCopy = (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      if (copySelection(false, e.clipboardData)) {
+        e.preventDefault();
+      }
+    };
+
+    const onCut = (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      if (copySelection(true, e.clipboardData)) {
+        e.preventDefault();
+      }
+    };
+
+    const onPaste = async (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+
+      const boardClip = readBoardClipboard();
+      const hasWBoardMime = Boolean(e.clipboardData?.types?.includes('application/x-wboard'));
+      if (hasWBoardMime && boardClip) {
+        e.preventDefault();
+        pasteBoardClipboard();
+        return;
+      }
+
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (const clipItem of Array.from(items)) {
+        if (clipItem.type.startsWith('image/')) {
+          const file = clipItem.getAsFile();
+          if (file) {
+            try {
+              const { dataUrl, width, height } = await compressImageFile(file);
+              const targetW = 420;
+              const aspect = width > 0 ? height / width : 0.7;
+              const targetH = Math.max(160, Math.min(540, Math.round(targetW * aspect)));
+              const center = getCanvasCenter();
+              const imgItem: BoardItem = {
+                id: generateId('img'),
+                type: 'image',
+                x: Math.round(center.x - targetW / 2),
+                y: Math.round(center.y - targetH / 2),
+                width: targetW,
+                height: targetH,
+                url: dataUrl,
+                caption: '粘贴的图片',
+              };
+              commitChange([...boardRef.current.items, imgItem]);
+              setSelectedId(imgItem.id);
+            } catch {
+              onNotify?.('图片读取失败，请重试或换一张图片', 'error');
+            }
+            return;
+          }
+        }
+      }
+
+      const norm = (s: string) => s.replace(/\r\n/g, '\n').trim();
+      const rawText = e.clipboardData?.getData('text/plain') || '';
+      const text = norm(rawText);
+
+      // Fallback match if custom MIME was stripped (normalize CRLF vs LF for multi-node outlines)
+      if (boardClip && (!text || text === norm(boardClip.plainSummary))) {
+        e.preventDefault();
+        pasteBoardClipboard();
+        return;
+      }
+
+      if (!text) return;
+
+      const ytId = extractYouTubeId(text);
+      if (ytId) {
+        const center = getCanvasCenter();
+        const vidItem: BoardItem = {
+          id: generateId('vid'),
+          type: 'video',
+          x: Math.round(center.x - 240),
+          y: Math.round(center.y - 145),
+          width: 480,
+          height: 290,
+          url: text,
+          youtubeId: ytId,
+          title: 'YouTube 视频',
+        };
+        commitChange([...boardRef.current.items, vidItem]);
+        setSelectedId(vidItem.id);
+        return;
+      }
+
+      if (isImageUrl(text)) {
+        const center = getCanvasCenter();
+        const imgItem: BoardItem = {
+          id: generateId('img'),
+          type: 'image',
+          x: Math.round(center.x - 210),
+          y: Math.round(center.y - 150),
+          width: 420,
+          height: 300,
+          url: text,
+        };
+        commitChange([...boardRef.current.items, imgItem]);
+        setSelectedId(imgItem.id);
+        return;
+      }
+
+      if (isDirectVideoUrl(text)) {
+        const center = getCanvasCenter();
+        const vidItem: BoardItem = {
+          id: generateId('vid'),
+          type: 'video',
+          x: Math.round(center.x - 240),
+          y: Math.round(center.y - 145),
+          width: 480,
+          height: 290,
+          url: text,
+          youtubeId: null,
+          title: '视频链接',
+        };
+        commitChange([...boardRef.current.items, vidItem]);
+        setSelectedId(vidItem.id);
+        return;
+      }
+
+      // A plain web address (not a YouTube / image / direct-video URL) becomes
+      // a clickable bookmark card that opens in a new tab.
+      const siteUrl = normalizeSiteUrl(text);
+      if (siteUrl) {
+        const center = getCanvasCenter();
+        const linkItem: BoardItem = {
+          id: generateId('link'),
+          type: 'link',
+          x: Math.round(center.x - 160),
+          y: Math.round(center.y - 70),
+          width: 320,
+          height: 140,
+          url: siteUrl,
+          title: getSiteHostname(siteUrl),
+          siteName: getSiteHostname(siteUrl),
+        };
+        commitChange([...boardRef.current.items, linkItem]);
+        setSelectedId(linkItem.id);
+        return;
+      }
+
+      const htmlText = e.clipboardData?.getData('text/html') || '';
+      const curBoard = boardRef.current;
+      const targetMind =
+        selectedIds.length === 1
+          ? curBoard.items.find(
+              (i): i is MindMapNodeItem => i.id === selectedIds[0] && i.type === 'mindmap'
+            )
+          : undefined;
+      const parsedOutline = parseOutlineItems(text, htmlText, Boolean(targetMind));
+      if (parsedOutline && parsedOutline.length > 0) {
+        e.preventDefault();
+        const center = getCanvasCenter();
+        let originX = targetMind ? targetMind.x + targetMind.width + 60 : center.x - 90;
+        let originY = targetMind ? targetMind.y : center.y - 40;
+        if (!targetMind) {
+          const nearbyRoot = curBoard.items.some(
+            (i) =>
+              i.type === 'mindmap' &&
+              i.parentId === null &&
+              Math.abs(i.x - originX) < 180 &&
+              Math.abs(i.y - originY) < 100
+          );
+          if (nearbyRoot) originY += 180;
+        }
+        const { nodes: newNodes, topIds } = buildMindMapNodesFromOutline(
+          parsedOutline,
+          originX,
+          originY,
+          targetMind
+        );
+        const baseItems = targetMind
+          ? curBoard.items.map((i) =>
+              i.id === targetMind.id && i.type === 'mindmap' ? { ...i, collapsed: false } : i
+            )
+          : curBoard.items;
+        const merged = [...baseItems, ...newNodes];
+        const next = keepMindMapWidths(merged, autoLayoutMindMap(merged));
+        commitChange(next);
+        setSelectedIds(topIds);
+        onNotify?.(`已粘贴 ${newNodes.length} 个导图节点`, 'info');
+        return;
+      }
+
+      const center = getCanvasCenter();
+      const lines = text.split('\n');
+      const maxLen = Math.max(...lines.map((l) => l.length), 10);
+      const estWidth = Math.min(540, Math.max(240, maxLen * 13 + 32));
+      const txtItem: TextItem = {
+        id: generateId('txt'),
+        type: 'text',
+        x: Math.round(center.x - estWidth / 2),
+        y: Math.round(center.y - 30),
+        width: estWidth,
+        text,
+        fontSize: 'md',
+        bold: false,
+        color: '#1E293B',
+      };
+      commitChange([...boardRef.current.items, txtItem]);
+      setSelectedId(txtItem.id);
+    };
+
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCut);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCut);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [commitChange, getCanvasCenter, onNotify, setSelectedId, copySelection, readBoardClipboard, pasteBoardClipboard, selectedIds]);
+
+  // Keep latest callbacks in refs for passive: false wheel and window drag listeners
+  const handlersRef = useRef({
+    onUpdateBoard,
+    setZoomAt,
+    screenToCanvas,
+    commitChange,
+    pushSnapshot,
+    hiddenNodeIds,
+  });
+  useEffect(() => {
+    handlersRef.current = {
+      onUpdateBoard,
+      setZoomAt,
+      screenToCanvas,
+      commitChange,
+      pushSnapshot,
+      hiddenNodeIds,
+    };
+  }, [onUpdateBoard, setZoomAt, screenToCanvas, commitChange, pushSnapshot, hiddenNodeIds]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const b = boardRef.current;
+      if (e.ctrlKey || e.metaKey) {
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        handlersRef.current.setZoomAt(b.viewport.zoom * factor, e.clientX, e.clientY);
+      } else {
+        handlersRef.current.onUpdateBoard({
+          ...b,
+          viewport: {
+            ...b.viewport,
+            x: b.viewport.x - e.deltaX,
+            y: b.viewport.y - e.deltaY,
+          },
+        });
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Canvas pointer down
+  const handleCanvasPointerDown = (e: React.PointerEvent) => {
+    setExportMenuOpen(false);
+    if (e.button === 1 || spacePressed || tool === 'hand') {
+      e.preventDefault();
+      dragRef.current = {
+        kind: 'pan',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: board.viewport.x,
+        origY: board.viewport.y,
+      };
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    const pos = screenToCanvas(e.clientX, e.clientY);
+
+    if (tool === 'mindmap') {
+      e.preventDefault();
+      const baseRoot: MindMapNodeItem = {
+        id: generateId('mm'),
+        type: 'mindmap',
+        parentId: null,
+        x: 0,
+        y: Math.round(pos.y - 24),
+        width: 120,
+        text: '中心主题',
+        color: 'purple',
+      };
+      const rootW = estimateNodeWidth(baseRoot);
+      const newRoot: MindMapNodeItem = {
+        ...baseRoot,
+        x: Math.round(pos.x - rootW / 2),
+        width: rootW,
+      };
+      commitChange([...board.items, newRoot]);
+      setSelectedId(newRoot.id);
+      preEditSnapshotRef.current = null;
+      editStartedAtRef.current = Date.now();
+      setEditingId(newRoot.id);
+      setTool('select');
+      return;
+    }
+
+    if (tool === 'sticky') {
+      e.preventDefault();
+      const colors: StickyColor[] = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'];
+      const stickyCount = board.items.filter((i) => i.type === 'sticky').length;
+      const newSticky: StickyNoteItem = {
+        id: generateId('stk'),
+        type: 'sticky',
+        x: Math.round(pos.x - 140),
+        y: Math.round(pos.y - 105),
+        width: 280,
+        height: 210,
+        text: '',
+        color: colors[stickyCount % colors.length],
+        fontSize: 'auto',
+      };
+      commitChange([...board.items, newSticky]);
+      setSelectedId(newSticky.id);
+      preEditSnapshotRef.current = null;
+      editStartedAtRef.current = Date.now();
+      setEditingId(newSticky.id);
+      setTool('select');
+      return;
+    }
+
+    if (tool === 'list') {
+      e.preventDefault();
+      const colors: ListCardColor[] = ['purple', 'blue', 'green', 'amber', 'rose', 'slate'];
+      const listCount = board.items.filter((i) => i.type === 'list').length;
+      const newList: ListItem = {
+        id: generateId('lst'),
+        type: 'list',
+        x: Math.round(pos.x - 140),
+        y: Math.round(pos.y - 60),
+        width: 280,
+        title: '待办清单',
+        listType: 'checklist',
+        color: colors[listCount % colors.length],
+        entries: [
+          { id: generateId('le'), text: '第一项任务', checked: false },
+          { id: generateId('le'), text: '第二项任务', checked: false },
+          { id: generateId('le'), text: '', checked: false },
+        ],
+      };
+      commitChange([...board.items, newList]);
+      setSelectedId(newList.id);
+      setTool('select');
+      return;
+    }
+
+    if (tool === 'text') {
+      e.preventDefault();
+      const newText: TextItem = {
+        id: generateId('txt'),
+        type: 'text',
+        x: Math.round(pos.x - 10),
+        y: Math.round(pos.y - 16),
+        width: 260,
+        text: '',
+        fontSize: 'lg',
+        bold: false,
+        color: '#1E293B',
+      };
+      commitChange([...board.items, newText]);
+      setSelectedId(newText.id);
+      preEditSnapshotRef.current = null;
+      editStartedAtRef.current = Date.now();
+      setEditingId(newText.id);
+      setTool('select');
+      return;
+    }
+
+    if (tool === 'image' || tool === 'video' || tool === 'link') {
+      setMediaModal({ mode: tool, canvasPos: pos });
+      setTool('select');
+      return;
+    }
+
+    setSelectedIds([]);
+    setSelectedConnectorId(null);
+    setConnectorSourceId(null);
+    setEditingId(null);
+    if (tool === 'select') {
+      dragRef.current = {
+        kind: 'marquee',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: pos.x,
+        origY: pos.y,
+      };
+      setSelectionBox({ startX: pos.x, startY: pos.y, curX: pos.x, curY: pos.y });
+    }
+  };
+
+  // Double-click empty canvas -> Quick insert text
+  const handleCanvasDoubleClick = (e: React.MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
+    if (tool !== 'select') return;
+    const pos = screenToCanvas(e.clientX, e.clientY);
+    const newText: TextItem = {
+      id: generateId('txt'),
+      type: 'text',
+      x: Math.round(pos.x - 10),
+      y: Math.round(pos.y - 16),
+      width: 260,
+      text: '',
+      fontSize: 'lg',
+      bold: false,
+      color: '#1E293B',
+    };
+    commitChange([...board.items, newText]);
+    setSelectedId(newText.id);
+    preEditSnapshotRef.current = null;
+    editStartedAtRef.current = Date.now();
+    setEditingId(newText.id);
+  };
+
+  // Window pointermove / pointerup registered ONCE — zero listener churn during drag
+  useEffect(() => {
+    /** Only touch React state when an indicator actually changed. */
+    const setGuide = (
+      x: { pos: number; from: number; to: number } | undefined,
+      y: { pos: number; from: number; to: number } | undefined
+    ) => {
+      const key =
+        !x && !y
+          ? ''
+          : `${x ? `${x.pos}:${x.from}:${x.to}` : ''}|${y ? `${y.pos}:${y.from}:${y.to}` : ''}`;
+      if (key === lastGuideKeyRef.current) return;
+      lastGuideKeyRef.current = key;
+      setAlignGuides(key ? { x, y } : null);
+    };
+    const setPlan = (plan: SiblingDrop | null) => {
+      const key = plan
+        ? `${plan.parentId}:${plan.direction}:${plan.index}:${Math.round(plan.ghostX)}:${Math.round(plan.ghostY)}`
+        : '';
+      if (key === lastPlanKeyRef.current) return;
+      lastPlanKeyRef.current = key;
+      setSiblingDrop(plan);
+    };
+    const setSnap = (snap: typeof snapTarget) => {
+      const key = snap
+        ? `${snap.targetId}:${snap.direction}:${Math.round(snap.ghostX)}:${Math.round(snap.ghostY)}`
+        : '';
+      if (key === lastSnapKeyRef.current) return;
+      lastSnapKeyRef.current = key;
+      setSnapTarget(snap);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+
+      const cur = boardRef.current;
+      const { onUpdateBoard: update, screenToCanvas: toCanvas, hiddenNodeIds: hidden } =
+        handlersRef.current;
+
+      // A press is not a drag until the pointer has travelled far enough.
+      // Until then nothing moves, the toolbar stays put and no undo entry is
+      // created — a plain click with a little hand jitter stays a plain click.
+      if (!d.activated) {
+        const totalDx = e.clientX - d.startClientX;
+        const totalDy = e.clientY - d.startClientY;
+        if (Math.hypot(totalDx, totalDy) < DRAG_START_THRESHOLD_PX) return;
+        d.activated = true;
+        d.moved = true;
+        if (d.kind === 'item' || d.kind === 'resize') setIsDragging(true);
+      }
+
+      // Measure from the original press, not from the activation point: the
+      // item must keep following the cursor exactly for the whole gesture.
+      // Compensating for the first few pixels made it lag behind the pointer
+      // and shifted the final drop slot by one position.
+      const panDx = e.clientX - d.startClientX;
+      const panDy = e.clientY - d.startClientY;
+      let dx = panDx / cur.viewport.zoom;
+      let dy = panDy / cur.viewport.zoom;
+
+      if (d.kind === 'pan') {
+        update({
+          ...cur,
+          viewport: {
+            ...cur.viewport,
+            x: d.origX + panDx,
+            y: d.origY + panDy,
+          },
+        });
+      } else if (d.kind === 'item' && d.itemId) {
+        const draggedItem = cur.items.find((i) => i.id === d.itemId);
+
+        if (draggedItem && draggedItem.type !== 'mindmap' && !d.subtreeOrigPositions) {
+          let nextX = Math.round(d.origX + dx);
+          let nextY = Math.round(d.origY + dy);
+          const dragW = draggedItem.width || 180;
+          const dragH = estimateItemHeight(draggedItem);
+          const threshold = 7;
+
+          let bestDx = threshold + 1;
+          let guideX: { pos: number; from: number; to: number } | undefined;
+          let bestDy = threshold + 1;
+          let guideY: { pos: number; from: number; to: number } | undefined;
+
+          for (const other of cur.items) {
+            if (other.id === draggedItem.id || other.type === 'mindmap') continue;
+            const otherW = other.width || 180;
+            const otherH = estimateItemHeight(other);
+
+            // X-axis: left, center, right alignment
+            const xPairs: [number, number][] = [
+              [nextX, other.x],
+              [nextX + dragW / 2, other.x + otherW / 2],
+              [nextX + dragW, other.x + otherW],
+            ];
+            for (const [dragAnchor, targetPos] of xPairs) {
+              const diff = Math.abs(dragAnchor - targetPos);
+              if (diff <= threshold && diff < bestDx) {
+                bestDx = diff;
+                nextX = Math.round(nextX + (targetPos - dragAnchor));
+                guideX = {
+                  pos: Math.round(targetPos),
+                  from: Math.min(nextY, other.y) - 16,
+                  to: Math.max(nextY + dragH, other.y + otherH) + 16,
+                };
+              }
+            }
+
+            // Y-axis: top, middle, bottom alignment
+            const yPairs: [number, number][] = [
+              [nextY, other.y],
+              [nextY + dragH / 2, other.y + otherH / 2],
+              [nextY + dragH, other.y + otherH],
+            ];
+            for (const [dragAnchor, targetPos] of yPairs) {
+              const diff = Math.abs(dragAnchor - targetPos);
+              if (diff <= threshold && diff < bestDy) {
+                bestDy = diff;
+                nextY = Math.round(nextY + (targetPos - dragAnchor));
+                guideY = {
+                  pos: Math.round(targetPos),
+                  from: Math.min(nextX, other.x) - 16,
+                  to: Math.max(nextX + dragW, other.x + otherW) + 16,
+                };
+              }
+            }
+          }
+          dx = nextX - d.origX;
+          dy = nextY - d.origY;
+          setGuide(guideX, guideY);
+        } else {
+          setGuide(undefined, undefined);
+        }
+
+        if (d.isMindMapMerge && draggedItem && draggedItem.type === 'mindmap') {
+          const curX = Math.round(d.origX + dx);
+          const curY = Math.round(d.origY + dy);
+          const dragH = estimateNodeHeight(draggedItem);
+          const dragCy = curY + dragH / 2;
+          const ptr = toCanvas(e.clientX, e.clientY);
+
+          // Same-level insertion/sorting takes precedence over re-parenting.
+          const plan = computeSiblingDrop(
+            cur.items,
+            preDragSnapshotRef.current?.items,
+            draggedItem,
+            d.mergeTopIds,
+            curX,
+            dragCy,
+            ptr.x,
+            ptr.y,
+            hidden,
+            d.excludeSnapIds
+          );
+
+          if (plan) {
+            siblingDropRef.current = plan;
+            setPlan(plan);
+            snapTargetRef.current = null;
+            setSnap(null);
+          } else {
+            siblingDropRef.current = null;
+            setPlan(null);
+
+            let bestId: string | null = null;
+            let bestDist = Infinity;
+            let bestDir: 'left' | 'right' = 'right';
+
+            for (const candidate of cur.items) {
+              if (
+                candidate.type !== 'mindmap' ||
+                hidden.has(candidate.id) ||
+                d.excludeSnapIds?.has(candidate.id)
+              ) {
+                continue;
+              }
+              const candH = estimateNodeHeight(candidate);
+              const candCx = candidate.x + candidate.width / 2;
+              const candRight = candidate.x + candidate.width;
+              const candDir: 'left' | 'right' =
+                candidate.parentId === null
+                  ? ptr.x < candCx
+                    ? 'left'
+                    : 'right'
+                  : candidate.direction || 'right';
+
+              const isSameParentSameSide =
+                candidate.id === draggedItem.parentId &&
+                candDir === (draggedItem.direction || 'right');
+              if (isSameParentSameSide) continue;
+
+              // Strict Whimsical-style trigger: only nest under a node when the
+              // pointer hovers on it OR the dragged node's anchor enters its
+              // outward child-expansion port (never randomly below/above it!).
+              const pointerOnNode =
+                ptr.x >= candidate.x - 10 &&
+                ptr.x <= candRight + 10 &&
+                ptr.y >= candidate.y - 10 &&
+                ptr.y <= candidate.y + candH + 10;
+
+              let inChildPort = false;
+              if (candidate.parentId === null) {
+                // Root allows left or right side within 150px
+                const distToRoot = pointToRectDistance(
+                  ptr.x,
+                  ptr.y,
+                  candidate.x,
+                  candidate.y,
+                  candidate.width,
+                  candH
+                );
+                inChildPort = distToRoot <= 150;
+              } else {
+                const rowAligned =
+                  (dragCy >= candidate.y - 22 && dragCy <= candidate.y + candH + 22) ||
+                  (ptr.y >= candidate.y - 18 && ptr.y <= candidate.y + candH + 18);
+                if (rowAligned) {
+                  if (candDir === 'right') {
+                    inChildPort =
+                      (curX >= candRight - 16 && curX <= candRight + 125) ||
+                      (ptr.x >= candRight - 10 && ptr.x <= candRight + 120);
+                  } else {
+                    const dragRight = curX + draggedItem.width;
+                    inChildPort =
+                      (dragRight <= candidate.x + 16 && dragRight >= candidate.x - 125) ||
+                      (ptr.x <= candidate.x + 10 && ptr.x >= candidate.x - 120);
+                  }
+                }
+              }
+
+              if (!pointerOnNode && !inChildPort) continue;
+
+              const dist = pointToRectDistance(
+                ptr.x,
+                ptr.y,
+                candidate.x,
+                candidate.y,
+                candidate.width,
+                candH
+              );
+              const score = pointerOnNode ? dist * 0.6 : dist;
+              if (score < bestDist) {
+                bestDist = score;
+                bestId = candidate.id;
+                bestDir = candDir;
+              }
+            }
+
+          let nextSnap: typeof snapTarget = null;
+          if (bestId) {
+            const targetNode = cur.items.find(
+              (i): i is MindMapNodeItem => i.id === bestId && i.type === 'mindmap'
+            );
+            if (targetNode) {
+              const topIds = d.mergeTopIds && d.mergeTopIds.length > 0 ? d.mergeTopIds : [draggedItem.id];
+              const topSet = new Set(topIds);
+              const nextColor: NodeColor =
+                targetNode.parentId === null ? draggedItem.color : targetNode.color;
+              const simInput = cur.items.map((it) => {
+                if (it.id === targetNode.id && it.type === 'mindmap') {
+                  return { ...it, collapsed: false };
+                }
+                if (it.type === 'mindmap' && topSet.has(it.id)) {
+                  return {
+                    ...it,
+                    parentId: targetNode.id,
+                    direction: bestDir,
+                    color: targetNode.parentId === null ? it.color : nextColor,
+                  };
+                }
+                if (it.type === 'mindmap' && d.excludeSnapIds?.has(it.id)) {
+                  return {
+                    ...it,
+                    direction: bestDir,
+                    color: targetNode.parentId === null ? it.color : nextColor,
+                  };
+                }
+                return it;
+              });
+              const simulated = keepMindMapWidths(cur.items, autoLayoutMindMap(simInput));
+              const layoutOverrides: Record<string, { x: number; y: number }> = {};
+              for (const it of simulated) {
+                if (
+                  it.type === 'mindmap' &&
+                  !topSet.has(it.id) &&
+                  !(d.excludeSnapIds?.has(it.id) ?? false)
+                ) {
+                  layoutOverrides[it.id] = { x: it.x, y: it.y };
+                }
+              }
+              const placed = simulated.find(
+                (it): it is MindMapNodeItem =>
+                  it.id === draggedItem.id && it.type === 'mindmap'
+              );
+              if (placed) {
+                const isLevel1 = targetNode.parentId === null;
+                const extraGhosts: GhostBox[] = simulated
+                  .filter(
+                    (it): it is MindMapNodeItem =>
+                      it.type === 'mindmap' && topSet.has(it.id) && it.id !== draggedItem.id
+                  )
+                  .map((it) => {
+                    const orig =
+                      cur.items.find((o): o is MindMapNodeItem => o.id === it.id && o.type === 'mindmap') ||
+                      it;
+                    return {
+                      x: it.x,
+                      y: it.y,
+                      width: it.width,
+                      height: estimateNodeHeight(it),
+                      borderRadius: NODE_SHAPES[orig.shape || 'rounded'].radius,
+                      fontSize: orig.fontSize || 14,
+                      fontWeight: orig.bold ? 700 : isLevel1 ? 600 : 500,
+                      emoji: orig.emoji,
+                      text: orig.text || '节点',
+                      stroke:
+                        NODE_COLORS[
+                          targetNode.parentId === null ? orig.color : targetNode.color
+                        ]?.stroke || '#8B5CF6',
+                    };
+                  });
+                nextSnap = {
+                  targetId: bestId,
+                  direction: bestDir,
+                  ghostX: placed.x,
+                  ghostY: placed.y,
+                  ghostWidth: placed.width,
+                  ghostHeight: estimateNodeHeight(placed),
+                  borderRadius: NODE_SHAPES[draggedItem.shape || 'rounded'].radius,
+                  fontSize: draggedItem.fontSize || 14,
+                  fontWeight: draggedItem.bold ? 700 : isLevel1 ? 600 : 500,
+                  emoji: draggedItem.emoji,
+                  text: draggedItem.text || '节点',
+                  stroke:
+                    NODE_COLORS[
+                      targetNode.parentId === null ? draggedItem.color : targetNode.color
+                    ]?.stroke || '#8B5CF6',
+                  mergeCount: topIds.length > 1 ? topIds.length : undefined,
+                  extraGhosts: extraGhosts.length > 0 ? extraGhosts : undefined,
+                  layoutOverrides,
+                };
+              }
+            }
+          }
+          snapTargetRef.current = nextSnap
+            ? { targetId: nextSnap.targetId, direction: nextSnap.direction }
+            : null;
+          setSnap(nextSnap);
+          }
+        }
+
+        update({
+          ...cur,
+          items: cur.items.map((item) => {
+            if (d.subtreeOrigPositions && d.subtreeOrigPositions.has(item.id)) {
+              const orig = d.subtreeOrigPositions.get(item.id)!;
+              return { ...item, x: Math.round(orig.x + dx), y: Math.round(orig.y + dy) };
+            }
+            if (item.id === d.itemId) {
+              return { ...item, x: Math.round(d.origX + dx), y: Math.round(d.origY + dy) };
+            }
+            return item;
+          }),
+        });
+      } else if (d.kind === 'marquee') {
+        const curPos = toCanvas(e.clientX, e.clientY);
+        const minX = Math.min(d.origX, curPos.x);
+        const minY = Math.min(d.origY, curPos.y);
+        const maxX = Math.max(d.origX, curPos.x);
+        const maxY = Math.max(d.origY, curPos.y);
+        setSelectionBox({ startX: d.origX, startY: d.origY, curX: curPos.x, curY: curPos.y });
+
+        if (maxX - minX > 4 || maxY - minY > 4) {
+          const hitIds: string[] = [];
+          for (const item of cur.items) {
+            if (hidden.has(item.id)) continue;
+            const h = estimateItemHeight(item);
+            const intersects =
+              item.x <= maxX &&
+              item.x + item.width >= minX &&
+              item.y <= maxY &&
+              item.y + h >= minY;
+            if (intersects) hitIds.push(item.id);
+          }
+          setSelectedIds(hitIds);
+        }
+      } else if (d.kind === 'resize' && d.itemId) {
+        update({
+          ...cur,
+          items: cur.items.map((item) => {
+            if (item.id !== d.itemId) return item;
+            if (item.type === 'video') {
+              const nextW = Math.max(240, Math.round((d.origW || 480) + dx));
+              // Maintain 16:9 aspect ratio by default (+34px header bar); hold Shift for free resize
+              const nextH = e.shiftKey
+                ? Math.max(160, Math.round((d.origH || 290) + dy))
+                : Math.round((nextW - 16) * (9 / 16) + 42);
+              return { ...item, width: nextW, height: nextH };
+            }
+            const nextW = Math.max(150, Math.round((d.origW || 200) + dx));
+            if ('height' in item && typeof item.height === 'number') {
+              const nextH = Math.max(110, Math.round((d.origH || 150) + dy));
+              return { ...item, width: nextW, height: nextH };
+            }
+            return { ...item, width: nextW };
+          }),
+        });
+      }
+    };
+
+    const finishDrag = (cancelled: boolean) => {
+      const d = dragRef.current;
+      const snap = snapTargetRef.current;
+      const preSnap = preDragSnapshotRef.current;
+      const cur = boardRef.current;
+      const { commitChange: commit, pushSnapshot: push, onUpdateBoard: update } =
+        handlersRef.current;
+
+      if (cancelled) {
+        // Touch scrolling, alt-tab or a lost pointer can end a gesture without
+        // pointerup. Put everything back instead of leaving a half-moved board.
+        if (preSnap) {
+          update({ ...cur, items: preSnap.items, connectors: preSnap.connectors });
+        }
+      } else if (d?.kind === 'item' && d.isMindMapMerge && d.itemId && d.moved) {
+        const draggedNode = cur.items.find(
+          (i): i is MindMapNodeItem => i.id === d.itemId && i.type === 'mindmap'
+        );
+        const topIds =
+          d.mergeTopIds && d.mergeTopIds.length > 0 ? d.mergeTopIds : d.itemId ? [d.itemId] : [];
+        const topSet = new Set(topIds);
+        const plan = siblingDropRef.current;
+
+        if (plan && draggedNode) {
+          const targetPid = plan.parentId;
+          const targetParent = targetPid
+            ? cur.items.find(
+                (i): i is MindMapNodeItem => i.type === 'mindmap' && i.id === targetPid
+              )
+            : undefined;
+          const subtreeIds = d.excludeSnapIds || topSet;
+          const nextColor: NodeColor =
+            !targetParent || targetParent.parentId === null
+              ? draggedNode.color
+              : targetParent.color;
+
+          const updatedItems = cur.items.map((item) => {
+            if (item.type !== 'mindmap') return item;
+            if (topSet.has(item.id)) {
+              return {
+                ...item,
+                parentId: targetPid,
+                direction: plan.direction,
+                color: !targetParent || targetParent.parentId === null ? item.color : nextColor,
+              };
+            }
+            if (subtreeIds.has(item.id)) {
+              return {
+                ...item,
+                direction: plan.direction,
+                color: !targetParent || targetParent.parentId === null ? item.color : nextColor,
+              };
+            }
+            return item;
+          });
+
+          const movingTopNodes = updatedItems
+            .filter((i): i is MindMapNodeItem => i.type === 'mindmap' && topSet.has(i.id))
+            .sort((a, b) => a.y - b.y);
+
+          const sameDirPeers = updatedItems
+            .filter(
+              (i): i is MindMapNodeItem =>
+                i.type === 'mindmap' &&
+                i.parentId === targetPid &&
+                !topSet.has(i.id) &&
+                (!targetParent || targetParent.parentId !== null || (i.direction || 'right') === plan.direction)
+            )
+            .sort((a, b) => a.y - b.y);
+
+          const ordered = [...sameDirPeers];
+          ordered.splice(Math.max(0, Math.min(plan.index, ordered.length)), 0, ...movingTopNodes);
+
+          const orderedIds = new Set(ordered.map((n) => n.id));
+          const withoutOrdered = updatedItems.filter((item) => !orderedIds.has(item.id));
+          const anchorIdx = withoutOrdered.findIndex((item) => item.id === targetPid);
+          const finalItems = [...withoutOrdered];
+          const spliceAt = anchorIdx !== -1 ? anchorIdx + 1 : withoutOrdered.length;
+          finalItems.splice(spliceAt, 0, ...ordered);
+
+          commit(
+            keepMindMapWidths(cur.items, autoLayoutMindMap(finalItems)),
+            cur.connectors,
+            true,
+            preSnap || undefined
+          );
+        } else if (snap && draggedNode) {
+          const targetNode = cur.items.find(
+            (i): i is MindMapNodeItem => i.id === snap.targetId && i.type === 'mindmap'
+          );
+          if (targetNode) {
+            const subtreeIds = d.excludeSnapIds || topSet;
+            const nextColor: NodeColor =
+              targetNode.parentId === null ? draggedNode.color : targetNode.color;
+
+            const updated = cur.items.map((item) => {
+              if (item.id === targetNode.id && item.type === 'mindmap') {
+                return { ...item, collapsed: false };
+              }
+              if (item.type === 'mindmap' && topSet.has(item.id)) {
+                return {
+                  ...item,
+                  parentId: targetNode.id,
+                  direction: snap.direction,
+                  color: targetNode.parentId === null ? item.color : nextColor,
+                };
+              }
+              if (subtreeIds.has(item.id) && item.type === 'mindmap') {
+                return {
+                  ...item,
+                  direction: snap.direction,
+                  color: targetNode.parentId === null ? item.color : nextColor,
+                };
+              }
+              return item;
+            });
+            commit(
+              keepMindMapWidths(cur.items, autoLayoutMindMap(updated)),
+              cur.connectors,
+              true,
+              preSnap || undefined
+            );
+          }
+        } else if (topIds.length === 1 && draggedNode && draggedNode.parentId) {
+          const parentId = draggedNode.parentId;
+          const parentNode = cur.items.find(
+            (i): i is MindMapNodeItem => i.id === parentId && i.type === 'mindmap'
+          );
+          const subtreeIds = d.excludeSnapIds || new Set([draggedNode.id]);
+          let nextDir = draggedNode.direction || 'right';
+          if (parentNode && parentNode.parentId === null) {
+            const dragCx = draggedNode.x + draggedNode.width / 2;
+            const rootCx = parentNode.x + parentNode.width / 2;
+            nextDir = dragCx < rootCx ? 'left' : 'right';
+          }
+
+          const updatedDirItems = cur.items.map((item) => {
+            if (item.type === 'mindmap' && subtreeIds.has(item.id)) {
+              return { ...item, direction: nextDir };
+            }
+            return item;
+          });
+
+          const siblings = updatedDirItems
+            .filter(
+              (i): i is MindMapNodeItem => i.type === 'mindmap' && i.parentId === parentId
+            )
+            .sort((a, b) => a.y - b.y);
+
+          let sibIdx = 0;
+          const reordered = updatedDirItems.map((item) => {
+            if (item.type === 'mindmap' && item.parentId === parentId) {
+              return siblings[sibIdx++];
+            }
+            return item;
+          });
+          commit(
+            keepMindMapWidths(cur.items, autoLayoutMindMap(reordered)),
+            cur.connectors,
+            true,
+            preSnap || undefined
+          );
+        } else if (preSnap) {
+          push(preSnap);
+          update({ ...cur, updatedAt: Date.now() });
+        }
+      } else if ((d?.kind === 'item' || d?.kind === 'resize') && d.moved && preSnap) {
+        push(preSnap);
+        update({ ...cur, updatedAt: Date.now() });
+      }
+
+      if (d?.moved && !cancelled) lastDragEndAtRef.current = Date.now();
+      dragRef.current = null;
+      preDragSnapshotRef.current = null;
+      snapTargetRef.current = null;
+      siblingDropRef.current = null;
+      setPlan(null);
+      setSnap(null);
+      setGuide(undefined, undefined);
+      setSelectionBox(null);
+      setIsDragging(false);
+    };
+
+    const onPointerUp = () => finishDrag(false);
+    const onPointerCancel = () => finishDrag(true);
+    const onWindowBlur = () => {
+      // Alt-tab or dragging outside the browser can swallow pointerup. Without
+      // this, dragRef stays set: the toolbar never comes back and the next
+      // gesture does nothing at all.
+      if (dragRef.current) finishDrag(true);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, []);
+
+  // Drag & Drop multiple local images onto canvas (with automatic compression)
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    const files = Array.from(e.dataTransfer.files || []).filter((f) =>
+      f.type.startsWith('image/')
+    );
+    if (files.length === 0) return;
+
+    const dropPos = screenToCanvas(e.clientX, e.clientY);
+    const loaded = await Promise.all(
+      files.map(async (file): Promise<BoardItem | null> => {
+        try {
+          const { dataUrl, width, height } = await compressImageFile(file);
+          const targetW = 420;
+          const aspect = width > 0 ? height / width : 0.7;
+          const targetH = Math.max(160, Math.min(540, Math.round(targetW * aspect)));
+          return {
+            id: generateId('img'),
+            type: 'image',
+            x: 0,
+            y: 0,
+            width: targetW,
+            height: targetH,
+            url: dataUrl,
+            caption: file.name.replace(/\.[^.]+$/, ''),
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const valid = loaded.filter((x): x is BoardItem => x !== null);
+    if (valid.length === 0) return;
+
+    const cols = valid.length <= 2 ? valid.length : Math.ceil(Math.sqrt(valid.length));
+    const gap = 24;
+    let curX = Math.round(dropPos.x - 210);
+    let curY = Math.round(dropPos.y - 150);
+    let rowMaxH = 0;
+
+    const positioned = valid.map((item, idx) => {
+      if (idx > 0 && idx % cols === 0) {
+        curX = Math.round(dropPos.x - 210);
+        curY += rowMaxH + gap;
+        rowMaxH = 0;
+      }
+      const placed = { ...item, x: curX, y: curY };
+      curX += item.width + gap;
+      rowMaxH = Math.max(rowMaxH, item.height || 300);
+      return placed;
+    });
+
+    commitChange([...boardRef.current.items, ...positioned]);
+    setSelectedIds(positioned.map((i) => i.id));
+  };
+
+  // Handle item click (including Connector mode)
+  const handleItemPointerDown = (e: React.PointerEvent, item: BoardItem) => {
+    if (spacePressed || tool === 'hand' || e.button === 1) return;
+    e.stopPropagation();
+
+    if (tool === 'connector') {
+      if (!connectorSourceId) {
+        setConnectorSourceId(item.id);
+      } else if (connectorSourceId !== item.id) {
+        const newConn: Connector = {
+          id: generateId('conn'),
+          fromId: connectorSourceId,
+          toId: item.id,
+          color: '#8B5CF6',
+          style: 'dashed',
+        };
+        commitChange(board.items, [...board.connectors, newConn]);
+        setConnectorSourceId(null);
+        setSelectedConnectorId(newConn.id);
+        setSelectedId(null);
+        setTool('select');
+      }
+      return;
+    }
+
+    if (e.shiftKey) {
+      setSelectedIds((prev) =>
+        prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id]
+      );
+      setSelectedConnectorId(null);
+      return;
+    }
+
+    const activeSelection = selectedIds.includes(item.id) ? selectedIds : [item.id];
+    if (!selectedIds.includes(item.id)) {
+      setSelectedIds([item.id]);
+    }
+    setSelectedConnectorId(null);
+
+    if (editingId === item.id) return;
+    // Editing another item while starting a drag: commit that edit first so the
+    // inline editor does not float over the node being dragged.
+    if (editingId) finishEditing(editingId);
+
+    const groupIds = new Set<string>(activeSelection);
+    const activeItems = board.items.filter((i) => groupIds.has(i.id));
+    const allMindMapSelected =
+      activeItems.length >= 1 && activeItems.every((i) => i.type === 'mindmap');
+
+    // Top-level selected mindmap nodes (exclude descendants whose ancestor is also selected)
+    const mindMapById = new Map(
+      board.items
+        .filter((i): i is MindMapNodeItem => i.type === 'mindmap')
+        .map((n) => [n.id, n])
+    );
+    const mergeTopIds = allMindMapSelected
+      ? (activeItems as MindMapNodeItem[])
+          .filter((n) => {
+            let p = n.parentId;
+            const seen = new Set<string>([n.id]);
+            while (p && !seen.has(p)) {
+              if (groupIds.has(p)) return false;
+              seen.add(p);
+              p = mindMapById.get(p)?.parentId ?? null;
+            }
+            return true;
+          })
+          .sort((a, b) => a.y - b.y)
+          .map((n) => n.id)
+      : [];
+    const isMindMapMerge = mergeTopIds.length > 0;
+
+    for (const selId of activeSelection) {
+      const selItem = board.items.find((i) => i.id === selId);
+      if (selItem?.type === 'mindmap') {
+        let added = true;
+        while (added) {
+          added = false;
+          for (const candidate of board.items) {
+            if (
+              candidate.type === 'mindmap' &&
+              candidate.parentId &&
+              groupIds.has(candidate.parentId) &&
+              !groupIds.has(candidate.id)
+            ) {
+              groupIds.add(candidate.id);
+              added = true;
+            }
+          }
+        }
+      }
+    }
+
+    let subtreeOrigPositions: Map<string, { x: number; y: number }> | undefined;
+    if (groupIds.size > 1) {
+      subtreeOrigPositions = new Map();
+      for (const candidate of board.items) {
+        if (groupIds.has(candidate.id)) {
+          subtreeOrigPositions.set(candidate.id, { x: candidate.x, y: candidate.y });
+        }
+      }
+    }
+
+    preDragSnapshotRef.current = { items: board.items, connectors: board.connectors };
+    // `isDragging` is deliberately NOT set here: a plain click must not make
+    // the floating toolbar flicker out. It flips on only after the drag
+    // threshold is crossed in onPointerMove.
+    lastGuideKeyRef.current = '';
+    lastPlanKeyRef.current = '';
+    lastSnapKeyRef.current = '';
+    siblingDropRef.current = null;
+    setSiblingDrop(null);
+    dragRef.current = {
+      kind: 'item',
+      itemId: item.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: item.x,
+      origY: item.y,
+      moved: false,
+      subtreeOrigPositions,
+      excludeSnapIds: isMindMapMerge ? groupIds : undefined,
+      isMindMapMerge,
+      mergeTopIds: isMindMapMerge ? mergeTopIds : undefined,
+    };
+  };
+
+  const handleMediaConfirm = (payload: MediaPayload) => {
+    if (!mediaModal) return;
+
+    // A node attachment only models image/video (`MediaAttachment`), so a link
+    // picked while a node is targeted lands as a standalone bookmark card right
+    // next to that node instead of being silently dropped.
+    const targetId = mediaModal.targetNodeId;
+    const targetNode =
+      targetId && payload.kind !== 'link'
+        ? board.items.find((i) => i.id === targetId && i.type === 'mindmap')
+        : undefined;
+
+    if (targetNode) {
+      const nextItems = board.items.map((item) => {
+        if (item.id === mediaModal.targetNodeId && item.type === 'mindmap') {
+          const media = [
+            ...(item.media || []),
+            {
+              id: generateId('med'),
+              kind: payload.kind as 'image' | 'video',
+              url: payload.url,
+              youtubeId: payload.youtubeId,
+              title: payload.title,
+            },
+          ];
+          return {
+            ...item,
+            width: Math.max(item.width, 230),
+            media,
+          };
+        }
+        return item;
+      });
+      commitChange(autoLayoutMindMap(nextItems));
+    } else {
+      const anchor = targetId ? board.items.find((i) => i.id === targetId) : undefined;
+      const pos =
+        mediaModal.canvasPos ||
+        (anchor
+          ? { x: anchor.x + anchor.width + 180, y: anchor.y }
+          : getCanvasCenter());
+
+      if (payload.kind === 'image') {
+        const imgItem: BoardItem = {
+          id: generateId('img'),
+          type: 'image',
+          x: Math.round(pos.x - 210),
+          y: Math.round(pos.y - 150),
+          width: 420,
+          height: 300,
+          url: payload.url,
+          caption: payload.title,
+        };
+        commitChange([...board.items, imgItem]);
+        setSelectedId(imgItem.id);
+      } else if (payload.kind === 'video') {
+        const vidItem: BoardItem = {
+          id: generateId('vid'),
+          type: 'video',
+          x: Math.round(pos.x - 240),
+          y: Math.round(pos.y - 145),
+          width: 480,
+          height: 290,
+          url: payload.url,
+          youtubeId: payload.youtubeId,
+          title: payload.title || (payload.youtubeId ? 'YouTube 视频' : '视频链接'),
+        };
+        commitChange([...board.items, vidItem]);
+        setSelectedId(vidItem.id);
+      } else {
+        const linkItem: BoardItem = {
+          id: generateId('link'),
+          type: 'link',
+          x: Math.round(pos.x - 160),
+          y: Math.round(pos.y - 70),
+          width: 320,
+          height: 140,
+          url: payload.url,
+          title: payload.title,
+          description: payload.description,
+          siteName: payload.siteName,
+        };
+        commitChange([...board.items, linkItem]);
+        setSelectedId(linkItem.id);
+      }
+    }
+    setMediaModal(null);
+  };
+
+  const mindNodes = useMemo(
+    () =>
+      board.items.filter(
+        (i): i is MindMapNodeItem => i.type === 'mindmap' && !hiddenNodeIds.has(i.id)
+      ),
+    [board.items, hiddenNodeIds]
+  );
+  const mindNodeMap = useMemo(
+    () => new Map(mindNodes.map((n) => [n.id, n])),
+    [mindNodes]
+  );
+  const itemMap = useMemo(() => new Map(board.items.map((i) => [i.id, i])), [board.items]);
+
+  const connectorPalette = useMemo(() => {
+    const set = new Set<string>(['#8B5CF6', '#E11D48']);
+    for (const c of board.connectors) {
+      if (c.color) set.add(c.color);
+    }
+    return Array.from(set);
+  }, [board.connectors]);
+
+  const gridSpacing = 24 * board.viewport.zoom;
+  const gridBgStyle: React.CSSProperties = {
+    backgroundColor: 'var(--wb-canvas-bg)',
+    backgroundImage: 'radial-gradient(var(--wb-canvas-dot) 1.25px, transparent 1.25px)',
+    backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
+    backgroundPosition: `${board.viewport.x}px ${board.viewport.y}px`,
+    // Without this, touch drags are stolen by the browser's scroll/zoom and
+    // arrive as pointercancel — the item never moves on a tablet or trackpad.
+    touchAction: 'none',
+  };
+
+  const cursorClass = isDragging
+    ? 'cursor-grabbing'
+    : spacePressed || tool === 'hand'
+    ? 'cursor-grab active:cursor-grabbing'
+    : tool === 'select'
+    ? 'cursor-default'
+    : 'cursor-crosshair';
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden select-none">
+      {/* Top Floating Header */}
+      <header className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+        {/* Left: Back + Brand + Title */}
+        <div className="pointer-events-auto flex items-center gap-2 glass-light rounded-2xl px-3 py-1.5 min-w-0">
+          <button
+            onClick={onBack}
+            title={isTemplateMode ? '保存并返回模板中心' : '返回画板管理'}
+            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+
+          <BrandLogo size={26} />
+
+          <div className="h-5 w-px bg-slate-200 shrink-0" />
+
+          {isTemplateMode && (
+            <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:text-violet-200 text-[11px] font-semibold shrink-0">
+              模板编辑中
+            </span>
+          )}
+
+          {editingTitle ? (
+            <input
+              autoFocus
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => {
+                setEditingTitle(false);
+                if (titleEditCancelledRef.current) {
+                  titleEditCancelledRef.current = false;
+                  setTitleDraft(board.title);
+                  return;
+                }
+                if (titleDraft.trim() && titleDraft.trim() !== board.title) {
+                  onUpdateBoard({ ...board, title: titleDraft.trim(), updatedAt: Date.now() });
+                } else {
+                  setTitleDraft(board.title);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.currentTarget as HTMLInputElement).blur();
+                } else if (e.key === 'Escape') {
+                  titleEditCancelledRef.current = true;
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
+              }}
+              className="px-2 py-1 text-sm font-semibold text-slate-900 dark:text-slate-50 border border-violet-400 rounded-lg focus:outline-none max-w-[180px]"
+            />
+          ) : (
+            <button
+              onClick={() => {
+                setTitleDraft(board.title);
+                titleEditCancelledRef.current = false;
+                setEditingTitle(true);
+              }}
+              className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 max-w-[200px] truncate cursor-pointer"
+            >
+              {board.title}
+            </button>
+          )}
+
+          {!isTemplateMode && (
+            <button
+              onClick={() =>
+                onUpdateBoard({ ...board, starred: !board.starred, updatedAt: Date.now() })
+              }
+              title={board.starred ? '取消星标' : '加星标'}
+              className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+                board.starred
+                  ? 'text-amber-500 bg-amber-50'
+                  : 'text-slate-400 dark:text-slate-500 hover:text-amber-500 hover:bg-slate-100 dark:bg-slate-800'
+              }`}
+            >
+              <Star className="w-4 h-4" fill={board.starred ? 'currentColor' : 'none'} />
+            </button>
+          )}
+        </div>
+
+        {/* Center: Contextual Multi-Selection Bar */}
+        {selectedIds.length > 1 && (
+          <div className="pointer-events-auto flex items-center gap-1.5 glass-light rounded-2xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <span className="pr-1.5 border-r border-slate-200 dark:border-slate-700">
+              已选中 {selectedIds.length} 个
+            </span>
+
+            {isSelectedSameType && (
+              <div className="flex items-center gap-0.5 pr-1.5 border-r border-slate-200 dark:border-slate-700">
+                <button
+                  onClick={() => alignSelectedItems('left')}
+                  title="左对齐"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  <AlignLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => alignSelectedItems('centerX')}
+                  title="水平居中对齐"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => alignSelectedItems('top')}
+                  title="顶部对齐"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  <AlignVerticalJustifyStart className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => alignSelectedItems('centerY')}
+                  title="垂直居中对齐"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  <AlignCenterVertical className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => alignSelectedItems('tidy')}
+                  title="同类模块整齐排列"
+                  className="px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 flex items-center gap-1 cursor-pointer ml-0.5"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  整理对齐
+                </button>
+              </div>
+            )}
+
+            {selectedIds.length === 2 && (
+              <button
+                onClick={() => {
+                  const [fromId, toId] = selectedIds;
+                  const exists = board.connectors.some(
+                    (c) =>
+                      (c.fromId === fromId && c.toId === toId) ||
+                      (c.fromId === toId && c.toId === fromId)
+                  );
+                  if (!exists) {
+                    const newConn: Connector = {
+                      id: generateId('conn'),
+                      fromId,
+                      toId,
+                      color: '#8B5CF6',
+                      style: 'dashed',
+                    };
+                    commitChange(board.items, [...board.connectors, newConn]);
+                  }
+                }}
+                title="在选中的两个节点间快速连线"
+                className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-500/20 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-700 dark:text-sky-200 flex items-center gap-1 cursor-pointer"
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                快速连线
+              </button>
+            )}
+
+            <button
+              onClick={() => deleteItems(selectedIds)}
+              title="删除选中的全部元素 (Delete)"
+              className="px-2 py-1 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/20 flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              删除全部
+            </button>
+          </div>
+        )}
+
+        {/* Right: Actions + Export Menu */}
+        <div
+          ref={headerMenusRef}
+          className="pointer-events-auto relative flex items-center gap-1.5 glass-light rounded-2xl px-2.5 py-1.5 shrink-0"
+        >
+          <button
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            title="撤销 (Ctrl+Z)"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer"
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+          <button
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            title="重做 (Ctrl+Shift+Z)"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer"
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+          <div className="h-5 w-px bg-slate-200 mx-0.5" />
+          <button
+            onClick={() => commitChange(autoLayoutMindMap(board.items))}
+            title="一键自动对齐思维导图"
+            className="px-2.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">整理导图</span>
+          </button>
+
+          <div className="relative">
+            <button
+              onClick={() => {
+                setExportMenuOpen(false);
+                setThemeMenuOpen((v) => !v);
+              }}
+              title="导图主题与分支样式"
+              className="px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span className="hidden sm:inline">主题</span>
+              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+            </button>
+            {themeMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 text-xs text-slate-700 dark:text-slate-200">
+                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">
+                  导图主题
+                </div>
+                <div className="grid grid-cols-2 gap-1 px-2 pb-2">
+                  {MINDMAP_THEME_KEYS.map((key) => {
+                    const def = MINDMAP_THEMES[key];
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => {
+                          onUpdateBoard({ ...board, mindmapTheme: key });
+                          setThemeMenuOpen(false);
+                        }}
+                        className={`px-2 py-1.5 rounded-lg text-left cursor-pointer transition ${
+                          (board.mindmapTheme || 'default') === key
+                            ? 'bg-violet-50 text-violet-700 ring-1 ring-violet-300 dark:bg-violet-500/20 dark:ring-violet-500/50'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span className="flex -space-x-0.5">
+                            {(['purple', 'blue', 'teal', 'amber'] as const).map((c) => (
+                              <span
+                                key={c}
+                                className="w-2.5 h-2.5 rounded-full border border-white"
+                                style={{ backgroundColor: def.colors[c].stroke }}
+                              />
+                            ))}
+                          </span>
+                          {def.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide border-t border-slate-100 dark:border-slate-700">
+                  分支线条
+                </div>
+                <div className="flex flex-wrap gap-1 px-3 pb-1">
+                  {BRANCH_STYLES.map((s) => (
+                    <button
+                      key={s.key}
+                      onClick={() => onUpdateBoard({ ...board, branchStyle: s.key })}
+                      className={`px-2 py-1 rounded-md cursor-pointer ${
+                        (board.branchStyle || 'curve') === s.key
+                          ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-300 dark:bg-sky-500/20 dark:ring-sky-500/50'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              onClick={() => {
+                setThemeMenuOpen(false);
+                setExportMenuOpen((v) => !v);
+              }}
+              title="导出画板"
+              className="px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">导出</span>
+              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+            </button>
+            {exportMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 text-xs text-slate-700 dark:text-slate-200">
+                <button
+                  onClick={async () => {
+                    setExportMenuOpen(false);
+                    let ok = false;
+                    try {
+                      ok = await exportBoardAsPng(board);
+                    } catch {
+                      ok = false;
+                    }
+                    onNotify?.(
+                      ok ? '已导出高清 PNG 图片' : '导出 PNG 失败，请尝试导出 SVG 或 JSON 备份',
+                      ok ? 'success' : 'error'
+                    );
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileImage className="w-3.5 h-3.5 text-violet-600" />
+                  导出高清 PNG 图片
+                </button>
+                <button
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    const ok = exportBoardAsSvg(board);
+                    onNotify?.(
+                      ok ? '已导出矢量 SVG 文件' : '导出 SVG 失败，请尝试导出 JSON 备份',
+                      ok ? 'success' : 'error'
+                    );
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileCode2 className="w-3.5 h-3.5 text-sky-600" />
+                  导出矢量 SVG
+                </button>
+                <button
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    exportBoardAsMarkdown(board);
+                    onNotify?.('已导出 Markdown 大纲', 'success');
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                  导出 Markdown 大纲
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
+                <button
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    exportBoardAsJson(board);
+                    onNotify?.('已导出 JSON 备份', 'success');
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  导出 JSON 备份
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowHelp(true)}
+            title="快捷键说明 (?)"
+            className="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+          <ThemeToggle mode={themeMode} onChange={onThemeModeChange} surface="light" />
+        </div>
+      </header>
+
+      {/* Floating Follower Toolbar — hidden while dragging so it never covers
+          the drop target the user is aiming at. */}
+      {!isDragging && (
+        <FloatingToolbar
+          board={board}
+          selectedItem={selectedItem}
+          selectedConnector={selectedConnector}
+          containerWidth={containerSize.width}
+          onUpdateBoard={onUpdateBoard}
+          onCommitChange={(nextItems, nextConnectors) =>
+            commitChange(nextItems, nextConnectors)
+          }
+          onAddMindMapChild={(parent) => addMindMapChild(parent)}
+          onOpenMediaModal={(payload) => setMediaModal(payload)}
+          onOpenLightbox={setLightboxUrl}
+          onDuplicateItem={duplicateItem}
+          onDeleteItem={deleteItem}
+          onDeleteConnector={(connId) => {
+            commitChange(
+              board.items,
+              board.connectors.filter((c) => c.id !== connId)
+            );
+            setSelectedConnectorId(null);
+          }}
+        />
+      )}
+
+      {/* Left Floating Tool Dock */}
+      <aside className="glass-dark absolute left-3 top-1/2 -translate-y-1/2 z-30 rounded-xl p-1 flex flex-col gap-0.5">
+        {(
+          [
+            { id: 'select', icon: MousePointer2, label: '选择 (V)' },
+            { id: 'hand', icon: Hand, label: '抓手移动 (H / 空格)' },
+            { id: 'mindmap', icon: Share2, label: '思维导图 (M)' },
+            { id: 'sticky', icon: StickyNote, label: '彩色便签 (S)' },
+            { id: 'list', icon: ListTodo, label: '列表清单 (K)' },
+            { id: 'text', icon: Type, label: '快速文字 (T / 双击画布)' },
+            { id: 'image', icon: ImageIcon, label: '插入图片 (支持拖入/粘贴)' },
+            { id: 'video', icon: Video, label: '插入视频 / YouTube' },
+            { id: 'link', icon: Globe, label: '添加网站链接 (L)' },
+            { id: 'connector', icon: GitBranch, label: '自由连线 (C)' },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = tool === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => {
+                if (t.id === 'image' || t.id === 'video' || t.id === 'link') {
+                  setMediaModal({ mode: t.id, canvasPos: getCanvasCenter() });
+                  setTool('select');
+                } else {
+                  setTool(t.id);
+                  setConnectorSourceId(null);
+                }
+              }}
+              title={t.label}
+              className={`p-2 rounded-lg transition cursor-pointer relative group ${
+                active
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </button>
+          );
+        })}
+      </aside>
+
+      {/* Tool Banner Hint */}
+      {tool !== 'select' && (
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 bg-slate-900/85 text-white text-xs px-4 py-2 rounded-full shadow-lg backdrop-blur-xs pointer-events-none">
+          {tool === 'mindmap' && '点击画布任意位置创建中心思维导图'}
+          {tool === 'sticky' && '点击画布任意位置贴上一张便签'}
+          {tool === 'list' && '点击画布任意位置创建列表清单'}
+          {tool === 'text' && '点击画布任意位置快速输入文字'}
+          {tool === 'hand' && '按住拖拽以平移画布'}
+          {tool === 'connector' &&
+            (connectorSourceId
+              ? '请点击目标元素完成连线 (Esc 取消)'
+              : '请先点击连线的起点元素')}
+        </div>
+      )}
+
+      {/* Bottom-Left Minimap */}
+      <Minimap
+        items={board.items}
+        hiddenNodeIds={hiddenNodeIds}
+        viewport={board.viewport}
+        canvasWidth={containerSize.width}
+        canvasHeight={containerSize.height}
+        open={showMinimap}
+        onToggle={() => setShowMinimap((v) => !v)}
+        onPanTo={(nextX, nextY) =>
+          onUpdateBoard({
+            ...board,
+            viewport: { ...board.viewport, x: nextX, y: nextY },
+          })
+        }
+      />
+
+      {/* Bottom-Right Zoom Controls */}
+      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 glass-light rounded-2xl px-2 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+        <button
+          onClick={() => setZoomAt(board.viewport.zoom - 0.15)}
+          title="缩小"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 cursor-pointer"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => setZoomAt(1)}
+          title="重置为 100% (Ctrl+0)"
+          className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 min-w-[48px] text-center cursor-pointer"
+        >
+          {Math.round(board.viewport.zoom * 100)}%
+        </button>
+        <button
+          onClick={() => setZoomAt(board.viewport.zoom + 0.15)}
+          title="放大"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <div className="h-4 w-px bg-slate-200 mx-0.5" />
+        <button
+          onClick={handleFitScreen}
+          title="适应画布 (F)"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          <Maximize2 className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Infinite Canvas */}
+      <div
+        ref={containerRef}
+        style={gridBgStyle}
+        className={`w-full h-full relative overflow-hidden ${cursorClass}`}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={(e) => {
+          if (
+            tool === 'mindmap' ||
+            tool === 'sticky' ||
+            tool === 'list' ||
+            tool === 'text' ||
+            (tool === 'connector' && connectorSourceId)
+          ) {
+            setHoverCanvasPos(screenToCanvas(e.clientX, e.clientY));
+          } else if (hoverCanvasPos) {
+            setHoverCanvasPos(null);
+          }
+        }}
+        onPointerLeave={() => setHoverCanvasPos(null)}
+        onDoubleClick={handleCanvasDoubleClick}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleDrop}
+      >
+        {/* Transformed World Layer */}
+        <div
+          style={{
+            transform: `translate(${board.viewport.x}px, ${board.viewport.y}px) scale(${board.viewport.zoom})`,
+            transformOrigin: '0 0',
+          }}
+          className="absolute inset-0 pointer-events-none"
+        >
+          {/* SVG Layer for Mind Map Edges & Free Connectors */}
+          <svg
+            className="overflow-visible absolute top-0 left-0 pointer-events-none"
+            width="1"
+            height="1"
+          >
+            <defs>
+              {connectorPalette.map((col) => (
+                <marker
+                  key={col}
+                  id={`arrow-${col.replace('#', '')}`}
+                  markerWidth="10"
+                  markerHeight="7"
+                  refX="8"
+                  refY="3.5"
+                  orient="auto"
+                >
+                  <polygon points="0 0, 10 3.5, 0 7" fill={col} />
+                </marker>
+              ))}
+            </defs>
+
+            {/* Mind Map Branch Connectors */}
+            {mindNodes.map((node) => {
+              if (!node.parentId) return null;
+              const parent = mindNodeMap.get(node.parentId);
+              if (!parent) return null;
+
+              const activeGhost = siblingDrop || snapTarget;
+              // Hide the old dangling connector from the previous parent while a
+              // clean merge preview connector is active, avoiding crossed lines.
+              if (
+                isDragging &&
+                activeGhost &&
+                dragRef.current?.excludeSnapIds?.has(node.id) &&
+                !dragRef.current?.excludeSnapIds?.has(parent.id)
+              ) {
+                return null;
+              }
+
+              const overrides = activeGhost?.layoutOverrides;
+              const pPos = overrides?.[parent.id] || parent;
+              const nPos = overrides?.[node.id] || node;
+
+              const pH = estimateNodeHeight(parent);
+              const nH = estimateNodeHeight(node);
+              const pY = pPos.y + pH / 2;
+              const nY = nPos.y + nH / 2;
+
+              const isLeft = nPos.x + node.width / 2 < pPos.x + parent.width / 2;
+              const gap = parent.parentId === null ? 0 : 2;
+              const startX = isLeft ? pPos.x - gap : pPos.x + parent.width + gap;
+              const endX = isLeft ? nPos.x + node.width + 2 : nPos.x - 2;
+              const themeStyle = isDark
+                ? resolveNodeThemeDark(board.mindmapTheme, node.color)
+                : resolveNodeTheme(board.mindmapTheme, node.color);
+              const stroke = node.borderColor || themeStyle.stroke;
+              const branchStyle = board.branchStyle || 'curve';
+              const branchWidth = board.branchWidth || 2;
+              const { d, dash } = buildBranchPath(startX, pY, endX, nY, branchStyle);
+
+              return (
+                <path
+                  key={`mm-edge-${node.id}`}
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={branchWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={dash}
+                  strokeOpacity={0.85}
+                />
+              );
+            })}
+
+            {/* Mind Map Merge Preview Connectors (matches board branchStyle & exact port gaps) */}
+            {(siblingDrop || snapTarget) &&
+              (() => {
+                const preview = siblingDrop || snapTarget!;
+                const targetPid = siblingDrop ? siblingDrop.parentId : snapTarget!.targetId;
+                if (!targetPid) return null;
+                const parent = mindNodeMap.get(targetPid);
+                if (!parent) return null;
+                const pPos = preview.layoutOverrides?.[parent.id] || parent;
+                const pH = estimateNodeHeight(parent);
+                const pY = pPos.y + pH / 2;
+                const isLeft = preview.direction === 'left';
+                const gap = parent.parentId === null ? 0 : 2;
+                const startX = isLeft ? pPos.x - gap : pPos.x + parent.width + gap;
+                const branchStyle = board.branchStyle || 'curve';
+                const branchWidth = board.branchWidth || 2;
+
+                const boxes = [
+                  {
+                    x: preview.ghostX,
+                    y: preview.ghostY,
+                    width: preview.ghostWidth,
+                    height: preview.ghostHeight,
+                    stroke: preview.stroke,
+                  },
+                  ...(preview.extraGhosts || []),
+                ];
+
+                return boxes.map((box, idx) => {
+                  const nY = box.y + box.height / 2;
+                  const endX = isLeft ? box.x + box.width + 2 : box.x - 2;
+                  const { d } = buildBranchPath(startX, pY, endX, nY, branchStyle);
+                  return (
+                    <path
+                      key={`merge-preview-edge-${idx}`}
+                      d={d}
+                      fill="none"
+                      stroke={box.stroke}
+                      strokeWidth={branchWidth}
+                      strokeDasharray="6 4"
+                      strokeLinecap="round"
+                      strokeOpacity={0.85}
+                    />
+                  );
+                });
+              })()}
+
+            {/* Live Connector Preview while connecting */}
+            {tool === 'connector' &&
+              connectorSourceId &&
+              hoverCanvasPos &&
+              (() => {
+                const src = itemMap.get(connectorSourceId);
+                if (!src) return null;
+                const h = estimateItemHeight(src);
+                const x1 = src.x + src.width / 2;
+                const y1 = src.y + h / 2;
+                const x2 = hoverCanvasPos.x;
+                const y2 = hoverCanvasPos.y;
+                const dx = Math.abs(x2 - x1) * 0.45;
+                const path = `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
+                  x2 - (x2 >= x1 ? dx : -dx)
+                } ${y2}, ${x2} ${y2}`;
+                return (
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeWidth={2}
+                    strokeDasharray="6 5"
+                    strokeOpacity={0.65}
+                    markerEnd="url(#arrow-8B5CF6)"
+                  />
+                );
+              })()}
+
+            {/* Free Connectors (Edge-Anchored with Colored Arrows & Labels) */}
+            {board.connectors.map((conn) => {
+              const from = itemMap.get(conn.fromId);
+              const to = itemMap.get(conn.toId);
+              if (!from || !to) return null;
+              if (hiddenNodeIds.has(from.id) || hiddenNodeIds.has(to.id)) return null;
+
+              const { x1, y1, x2, y2 } = getConnectorEndpoints(from, to);
+              const dx = Math.abs(x2 - x1) * 0.45;
+              const path = `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
+                x2 - (x2 >= x1 ? dx : -dx)
+              } ${y2}, ${x2} ${y2}`;
+              const isSelected = selectedConnectorId === conn.id;
+              const strokeCol = isSelected ? '#E11D48' : conn.color || '#8B5CF6';
+              const markerId = `arrow-${strokeCol.replace('#', '')}`;
+              const mx = (x1 + x2) / 2;
+              const my = (y1 + y2) / 2;
+
+              return (
+                <g
+                  key={conn.id}
+                  className="pointer-events-auto cursor-pointer"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setSelectedConnectorId(conn.id);
+                    setSelectedId(null);
+                  }}
+                >
+                  <path d={path} fill="none" stroke="transparent" strokeWidth={16} />
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={strokeCol}
+                    strokeWidth={isSelected ? 3 : 2}
+                    strokeDasharray={conn.style === 'dashed' ? '6 5' : undefined}
+                    markerEnd={`url(#${markerId})`}
+                  />
+                  {conn.label && (
+                    <g transform={`translate(${mx}, ${my})`}>
+                      <rect
+                        x={-Math.max(24, conn.label.length * 6.5 + 10)}
+                        y={-12}
+                        width={Math.max(48, conn.label.length * 13 + 20)}
+                        height={24}
+                        rx={12}
+                        fill={isDark ? '#1E293B' : '#FFFFFF'}
+                        stroke={strokeCol}
+                        strokeWidth={1.5}
+                      />
+                      <text
+                        x={0}
+                        y={4}
+                        textAnchor="middle"
+                        fill={isDark ? '#E2E8F0' : '#1E293B'}
+                        fontSize={12}
+                        fontWeight={500}
+                      >
+                        {conn.label}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Board Items Layer */}
+          {board.items.map((item) => {
+            if (item.type === 'mindmap' && hiddenNodeIds.has(item.id)) {
+              return null;
+            }
+
+            const isSelected = selectedIds.includes(item.id);
+            const isEditing = editingId === item.id;
+            const isConnSource = connectorSourceId === item.id;
+
+            // 1. MIND MAP NODE
+            if (item.type === 'mindmap') {
+              const legacy = NODE_COLORS[item.color] || NODE_COLORS.purple;
+              const themeStyle = isDark
+                ? resolveNodeThemeDark(board.mindmapTheme, item.color)
+                : resolveNodeTheme(board.mindmapTheme, item.color);
+              const isRoot = item.parentId === null;
+              const isLevel1 = !isRoot && mindNodeMap.get(item.parentId!)?.parentId === null;
+              const isLeftBranch = item.direction === 'left';
+              const childrenCount = childCountMap.get(item.id) || 0;
+              const isSnapTarget = snapTarget?.targetId === item.id;
+
+              // Node shape override (or theme default: rounded).
+              const shape = item.shape || 'rounded';
+              const shapeRadius = NODE_SHAPES[shape].radius;
+              const fontSizePx = isRoot ? 15 : item.fontSize || 14;
+              const fontWeight = item.bold ? 700 : isRoot ? 600 : isLevel1 ? 600 : 500;
+              // Effective background/border: per-node override wins, else theme.
+              const bgHex = item.bgColor || (isRoot ? themeStyle.rootBg : themeStyle.bg);
+              const textHex = isRoot ? themeStyle.rootText : themeStyle.text;
+              const borderHex = item.borderColor || themeStyle.stroke;
+
+              const activeOverrides = (siblingDrop || snapTarget)?.layoutOverrides;
+              const overridePos = activeOverrides?.[item.id];
+              const renderX = overridePos ? overridePos.x : item.x;
+              const renderY = overridePos ? overridePos.y : item.y;
+              const isInDraggedGroup =
+                isDragging &&
+                (dragRef.current?.itemId === item.id ||
+                  Boolean(dragRef.current?.subtreeOrigPositions?.has(item.id)));
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: renderX,
+                    top: renderY,
+                    width: item.width,
+                    backgroundColor: isRoot ? bgHex : item.bgColor ? bgHex : 'transparent',
+                    color: textHex,
+                    borderRadius: isRoot ? 12 : shapeRadius,
+                    borderColor: isRoot ? borderHex : item.borderColor || 'transparent',
+                    borderWidth: isRoot ? 1.5 : item.borderColor ? 1.5 : 0,
+                    transition:
+                      !isInDraggedGroup && isDragging && Boolean(siblingDrop || snapTarget)
+                        ? 'left 150ms cubic-bezier(0.2, 0.8, 0.2, 1), top 150ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+                        : undefined,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startEditing(item.id);
+                  }}
+                  className={`group absolute pointer-events-auto transition-shadow ${
+                    isRoot
+                      ? 'border shadow-sm dark:ring-offset-slate-900'
+                      : `hover:bg-white/80 dark:hover:bg-white/10`
+                  } ${
+                    isInDraggedGroup && (snapTarget || siblingDrop)
+                      ? 'opacity-60'
+                      : ''
+                  } ${
+                    isSnapTarget
+                      ? 'ring-2 ring-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.16)] bg-emerald-50/50 dark:bg-emerald-500/15'
+                      : isSelected
+                      ? `ring-2 ${legacy.ring} ${
+                          isRoot
+                            ? 'ring-offset-2'
+                            : 'bg-white/95 dark:bg-slate-800/95 shadow-xs'
+                        }`
+                      : isRoot
+                      ? 'hover:shadow-md'
+                      : ''
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                >
+                  <div className={isRoot ? 'px-5 py-2.5' : 'px-2 py-0.5'}>
+                    {isEditing ? (
+                      <AutoSizeTextarea
+                        value={item.text}
+                        onChange={(val) => {
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'mindmap'
+                                ? {
+                                    ...i,
+                                    text: val,
+                                    width: estimateNodeWidth({ ...i, text: val }),
+                                  }
+                                : i
+                            ),
+                          });
+                        }}
+                        onBlur={() => finishEditing(item.id, true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            finishEditing(item.id, true);
+                          } else if (e.key === 'Tab') {
+                            e.preventDefault();
+                            finishEditing(item.id, true);
+                            const updated = boardRef.current.items.find(
+                              (i): i is MindMapNodeItem =>
+                                i.id === item.id && i.type === 'mindmap'
+                            );
+                            if (updated) addMindMapChild(updated);
+                          } else if (e.key === 'Escape') {
+                            finishEditing(item.id, false);
+                          }
+                        }}
+                        style={{ fontSize: fontSizePx, fontWeight }}
+                        className={`leading-snug ${
+                          isRoot
+                            ? 'text-center'
+                            : `${isLeftBranch ? 'text-right' : 'text-left'}`
+                        }`}
+                      />
+                    ) : (
+                      <div
+                        style={{ fontSize: fontSizePx, fontWeight }}
+                        className={`leading-snug whitespace-pre-wrap break-words ${
+                          isRoot
+                            ? 'text-center'
+                            : `${isLeftBranch ? 'text-right' : 'text-left'}`
+                        }`}
+                      >
+                        {item.emoji && <span className="mr-1">{item.emoji}</span>}
+                        {item.text || '空白节点'}
+                        {item.link && (
+                          <a
+                            href={item.link}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            title={item.link}
+                            className="ml-1.5 inline-block align-middle text-sky-500 hover:text-sky-700 cursor-pointer"
+                          >
+                            <ExternalLink className="w-3 h-3 inline" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Tags & Priority */}
+                    {(item.tags && item.tags.length > 0) || item.priority ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        {item.priority && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-1.5 h-4 rounded-full text-[9px] font-bold text-white"
+                            style={{ backgroundColor: NODE_PRIORITIES[item.priority].color }}
+                          >
+                            {item.priority === 'high' ? '▲' : item.priority === 'medium' ? '■' : '▼'}
+                          </span>
+                        )}
+                        {item.tags?.map((t) => (
+                          <span
+                            key={t}
+                            className="inline-flex items-center px-1.5 h-4 rounded-full text-[9px] font-medium"
+                            style={{
+                              backgroundColor: `${themeStyle.stroke}18`,
+                              color: themeStyle.stroke,
+                            }}
+                          >
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    {/* Note indicator */}
+                    {item.note && !isEditing && (
+                      <div
+                        title={item.note}
+                        className="mt-1 text-[10px] leading-snug opacity-60 break-words"
+                        style={{ color: textHex }}
+                      >
+                        📝 {item.note.length > 40 ? item.note.slice(0, 40) + '…' : item.note}
+                      </div>
+                    )}
+
+                    {/* Attached Media inside MindMap Node */}
+                    {item.media && item.media.length > 0 && (
+                      <div className="mt-2.5 space-y-2">
+                        {item.media.map((m) => (
+                          <div key={m.id} className="relative group/med">
+                            {m.kind === 'image' ? (
+                              <img
+                                src={m.url}
+                                alt={m.title || '节点图片'}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLightboxUrl(m.url);
+                                }}
+                                className="w-full h-28 object-cover rounded-lg border border-black/10 cursor-zoom-in"
+                                draggable={false}
+                              />
+                            ) : (
+                              <YouTubeCard
+                                url={m.url}
+                                youtubeId={m.youtubeId}
+                                title={m.title}
+                                compact
+                              />
+                            )}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = board.items.map((i) =>
+                                  i.id === item.id && i.type === 'mindmap'
+                                    ? {
+                                        ...i,
+                                        media: (i.media || []).filter((x) => x.id !== m.id),
+                                      }
+                                    : i
+                                );
+                                commitChange(autoLayoutMindMap(next));
+                              }}
+                              title="移除媒体"
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 text-white flex items-center justify-center opacity-0 group-hover/med:opacity-100 transition cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quick Add Child Left */}
+                  {!isEditing && (isRoot || isLeftBranch) && (
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addMindMapChild(item, 'left');
+                      }}
+                      title="向左侧添加子节点"
+                      className={`absolute -left-6 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:border-violet-400 transition cursor-pointer ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  )}
+
+                  {/* Quick Add Child Right */}
+                  {!isEditing && (isRoot || !isLeftBranch) && (
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addMindMapChild(item, 'right');
+                      }}
+                      title="向右侧添加子节点 (Tab)"
+                      className={`absolute -right-6 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:border-violet-400 transition cursor-pointer ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  )}
+
+                  {/* Quick Add Sibling Branch */}
+                  {!isEditing && !isRoot && (
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addMindMapSibling(item);
+                      }}
+                      title="添加并排分支 (Enter)"
+                      className={`absolute -bottom-6 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 hover:border-sky-400 transition cursor-pointer ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  )}
+
+                  {/* Collapse / Expand Badge */}
+                  {!isEditing && childrenCount > 0 && (
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const toggled = board.items.map((i) =>
+                          i.id === item.id && i.type === 'mindmap'
+                            ? { ...i, collapsed: !i.collapsed }
+                            : i
+                        );
+                        commitChange(autoLayoutMindMap(toggled));
+                      }}
+                      title={item.collapsed ? '展开分支' : '折叠分支'}
+                      className={`absolute -top-2.5 right-3 px-1.5 h-5 rounded-full text-[10px] font-bold border shadow-xs flex items-center gap-0.5 transition cursor-pointer ${
+                        item.collapsed
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-600 opacity-0 group-hover:opacity-100'
+                      }`}
+                    >
+                      {item.collapsed ? (
+                        <>
+                          <span>+{childrenCount}</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </>
+                      ) : (
+                        <span>收起</span>
+                      )}
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
+            // 2. STICKY NOTE
+            if (item.type === 'sticky') {
+              const st = STICKY_COLORS[item.color] || STICKY_COLORS.yellow;
+              const stickyBg = isDark ? st.darkBg : st.bg;
+              const stickyBorder = isDark ? st.darkBorder : st.border;
+              const stickyText = isDark ? st.darkText : st.text;
+              const autoTextClass =
+                item.text.length > 140
+                  ? 'text-xs leading-relaxed'
+                  : item.text.length < 36 && item.width >= 240
+                  ? 'text-base leading-relaxed'
+                  : 'text-sm leading-relaxed';
+              const stickyTextClass =
+                item.fontSize === 'lg'
+                  ? 'text-base leading-relaxed'
+                  : item.fontSize === 'sm'
+                  ? 'text-xs leading-relaxed'
+                  : item.fontSize === 'md'
+                  ? 'text-sm leading-relaxed'
+                  : autoTextClass;
+              const stickyAlignClass =
+                item.align === 'center' ? 'text-center' : 'text-left';
+              const stickyStyleClass = `${item.bold ? 'font-bold' : 'font-normal'} ${
+                item.italic ? 'italic' : ''
+              } ${item.underline ? 'underline decoration-current underline-offset-2' : ''}`;
+              const showAuthor = item.showAuthor ?? Boolean(item.author);
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: item.x,
+                    top: item.y,
+                    width: item.width,
+                    minHeight: item.height,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startEditing(item.id);
+                  }}
+                  className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-all ${
+                    isSelected
+                      ? 'ring-2 ring-sky-500 shadow-md'
+                      : item.pinned
+                      ? 'ring-1 ring-amber-400/70 shadow-md'
+                      : 'hover:shadow-md'
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                >
+                  {/* Subtle top paper sheen */}
+                  <div className="absolute inset-x-0 top-0 h-1 rounded-t-xl bg-white/40 dark:bg-white/10 pointer-events-none" />
+                  {(item.starred || item.pinned) && !isEditing && (
+                    <div className="absolute -top-2 left-3 flex items-center gap-1">
+                      {item.pinned && (
+                        <span className="px-1.5 py-px rounded-full bg-amber-400 text-amber-950 text-[9px] font-bold shadow-sm">
+                          置顶
+                        </span>
+                      )}
+                      {item.starred && (
+                        <span className="w-4 h-4 rounded-full bg-white shadow-sm flex items-center justify-center">
+                          <Star className="w-2.5 h-2.5 text-amber-500" fill="currentColor" />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {isEditing ? (
+                    <AutoSizeTextarea
+                      value={item.text}
+                      placeholder="写下你的灵感...（支持 Markdown）"
+                      enableListContinue
+                      onChange={(val) => {
+                        onUpdateBoard({
+                          ...board,
+                          items: board.items.map((i) =>
+                            i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
+                          ),
+                        });
+                      }}
+                      onBlur={() => finishEditing(item.id)}
+                      onKeyDown={(e) => {
+                        if (
+                          (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ||
+                          e.key === 'Escape'
+                        ) {
+                          finishEditing(item.id);
+                        }
+                      }}
+                      className={`w-full flex-1 min-h-0 overflow-y-auto ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                    />
+                  ) : (
+                    <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto">
+                      {item.title && (
+                        <div
+                          className={`font-bold leading-snug break-words ${stickyTextClass} ${stickyAlignClass}`}
+                        >
+                          {item.title}
+                        </div>
+                      )}
+                      <div
+                        className={`break-words ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                      >
+                        {item.text ? (
+                          <StickyRichText
+                            text={item.text}
+                            onToggleCheckbox={(nextText) =>
+                              commitChange(
+                                board.items.map((i) =>
+                                  i.id === item.id && i.type === 'sticky'
+                                    ? { ...i, text: nextText }
+                                    : i
+                                )
+                              )
+                            }
+                            onReorderTodos={(nextText) =>
+                              commitChange(
+                                board.items.map((i) =>
+                                  i.id === item.id && i.type === 'sticky'
+                                    ? { ...i, text: nextText }
+                                    : i
+                                )
+                              )
+                            }
+                          />
+                        ) : (
+                          <span className="opacity-45 italic">双击输入便签内容...</span>
+                        )}
+                      </div>
+                      {item.tags && item.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {item.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-black/10"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-2 mt-1">
+                    {showAuthor && item.author ? (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <BrandLogo size={16} className="rounded-full" />
+                        <span className="text-xs font-medium opacity-75 truncate">
+                          {item.author}
+                        </span>
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+
+                    <button
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        commitChange(
+                          board.items.map((i) =>
+                            i.id === item.id && i.type === 'sticky'
+                              ? { ...i, votes: (i.votes || 0) + 1 }
+                              : i
+                          )
+                        );
+                      }}
+                      title="点赞投票"
+                      className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
+                        (item.votes || 0) > 0
+                          ? 'bg-black/10 text-current opacity-85 hover:bg-black/15'
+                          : 'opacity-0 group-hover:opacity-65 hover:bg-black/10'
+                      }`}
+                    >
+                      <ThumbsUp className="w-3 h-3" />
+                      {(item.votes || 0) > 0 && <span>{item.votes}</span>}
+                    </button>
+                  </div>
+
+                  {!isEditing && (
+                    <>
+                      <button
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextSticky: StickyNoteItem = {
+                            id: generateId('stk'),
+                            type: 'sticky',
+                            x: item.x + item.width + 24,
+                            y: item.y,
+                            width: item.width,
+                            height: item.height,
+                            text: '',
+                            color: item.color,
+                            fontSize: item.fontSize,
+                            align: item.align,
+                            bold: item.bold,
+                            italic: item.italic,
+                            author: item.author,
+                            showAuthor: item.showAuthor,
+                          };
+                          commitChange([...board.items, nextSticky]);
+                          setSelectedId(nextSticky.id);
+                          preEditSnapshotRef.current = null;
+                          editStartedAtRef.current = Date.now();
+                          setEditingId(nextSticky.id);
+                        }}
+                        title="在右侧快速新建同款便签"
+                        className={`absolute -right-7 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 hover:border-sky-400 transition cursor-pointer ${
+                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        }`}
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <button
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextSticky: StickyNoteItem = {
+                            id: generateId('stk'),
+                            type: 'sticky',
+                            x: item.x,
+                            y: item.y + item.height + 24,
+                            width: item.width,
+                            height: item.height,
+                            text: '',
+                            color: item.color,
+                            fontSize: item.fontSize,
+                            align: item.align,
+                            bold: item.bold,
+                            italic: item.italic,
+                            author: item.author,
+                            showAuthor: item.showAuthor,
+                          };
+                          commitChange([...board.items, nextSticky]);
+                          setSelectedId(nextSticky.id);
+                          preEditSnapshotRef.current = null;
+                          editStartedAtRef.current = Date.now();
+                          setEditingId(nextSticky.id);
+                        }}
+                        title="在下方快速新建同款便签"
+                        className={`absolute -bottom-7 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-200 hover:text-sky-600 dark:hover:text-sky-400 hover:border-sky-400 transition cursor-pointer ${
+                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        }`}
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
+
+                  {isSelected && (
+                    <>
+                      <span className="absolute -top-1 -left-1 w-2 h-2 bg-white border border-sky-500 rounded-[1px] pointer-events-none" />
+                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-white border border-sky-500 rounded-[1px] pointer-events-none" />
+                      <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-white border border-sky-500 rounded-[1px] pointer-events-none" />
+                    </>
+                  )}
+
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      preDragSnapshotRef.current = {
+                        items: board.items,
+                        connectors: board.connectors,
+                      };
+                      dragRef.current = {
+                        kind: 'resize',
+                        itemId: item.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        origX: item.x,
+                        origY: item.y,
+                        origW: item.width,
+                        origH: item.height,
+                      };
+                    }}
+                    title="拖拽调整便签大小"
+                    className={`absolute -bottom-1 -right-1 w-2.5 h-2.5 cursor-nwse-resize transition ${
+                      isSelected
+                        ? 'bg-white border border-sky-500 rounded-[1px] opacity-100'
+                        : 'opacity-25 group-hover:opacity-80 bg-white/80 border border-slate-400 rounded-[1px]'
+                    }`}
+                  />
+                </div>
+              );
+            }
+
+            // 3. QUICK TEXT
+            if (item.type === 'text') {
+              const textAlignClass =
+                item.align === 'center'
+                  ? 'text-center'
+                  : item.align === 'right'
+                  ? 'text-right'
+                  : 'text-left';
+              const textStyleClass = `${FONT_SIZE_CLASS[item.fontSize]} ${
+                item.bold ? 'font-bold' : 'font-normal'
+              } ${item.italic ? 'italic' : ''} ${
+                item.isCode
+                  ? 'font-mono bg-slate-900/5 dark:bg-white/10 rounded-lg p-2 text-[13px]'
+                  : ''
+              }`;
+              const quickTextColor = isDark ? ensureLightText(item.color) : item.color;
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: item.x,
+                    top: item.y,
+                    width: item.width,
+                    color: quickTextColor,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startEditing(item.id);
+                  }}
+                  className={`group absolute pointer-events-auto rounded-xl px-3 py-2 transition-shadow ${
+                    item.hasBg
+                      ? 'bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-sm'
+                      : 'hover:bg-white/40 dark:hover:bg-white/10'
+                  } ${isSelected ? 'ring-2 ring-sky-500 bg-white/75 dark:bg-slate-800/90' : ''} ${
+                    isConnSource ? 'ring-2 ring-violet-500' : ''
+                  }`}
+                >
+                  {isEditing ? (
+                    <AutoSizeTextarea
+                      value={item.text}
+                      placeholder="输入文字..."
+                      enableListContinue
+                      onChange={(val) => {
+                        onUpdateBoard({
+                          ...board,
+                          items: board.items.map((i) =>
+                            i.id === item.id && i.type === 'text' ? { ...i, text: val } : i
+                          ),
+                        });
+                      }}
+                      onBlur={() => {
+                        if (
+                          !item.text.trim() &&
+                          Date.now() - editStartedAtRef.current > 200
+                        ) {
+                          setEditingId(null);
+                          preEditSnapshotRef.current = null;
+                          deleteItem(item.id);
+                        } else {
+                          finishEditing(item.id);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') finishEditing(item.id);
+                      }}
+                      className={`leading-normal ${textStyleClass} ${textAlignClass}`}
+                    />
+                  ) : (
+                    <div
+                      className={`leading-normal whitespace-pre-wrap break-words ${textStyleClass} ${textAlignClass}`}
+                    >
+                      {item.text ? (
+                        item.text.split('\n').map((line, idx) => {
+                          const todoMatch = line.match(/^\[( |x|X)\]\s+(.*)$/);
+                          if (todoMatch) {
+                            const checked = todoMatch[1].toLowerCase() === 'x';
+                            return (
+                              <div key={idx} className="flex items-start gap-2 my-0.5">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onChange={() => {
+                                    const allLines = item.text.split('\n');
+                                    allLines[idx] = `${checked ? '[ ]' : '[x]'} ${
+                                      todoMatch[2]
+                                    }`;
+                                    commitChange(
+                                      board.items.map((i) =>
+                                        i.id === item.id && i.type === 'text'
+                                          ? { ...i, text: allLines.join('\n') }
+                                          : i
+                                      )
+                                    );
+                                  }}
+                                  className="mt-1 rounded border-slate-300 text-sky-600 focus:ring-0 cursor-pointer"
+                                />
+                                <span className={checked ? 'line-through opacity-50' : ''}>
+                                  {todoMatch[2]}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={idx} className="min-h-[1.2em]">
+                              {line}
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <span className="opacity-40">双击输入文字</span>
+                      )}
+                    </div>
+                  )}
+
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      preDragSnapshotRef.current = {
+                        items: board.items,
+                        connectors: board.connectors,
+                      };
+                      dragRef.current = {
+                        kind: 'resize',
+                        itemId: item.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        origX: item.x,
+                        origY: item.y,
+                        origW: item.width,
+                      };
+                    }}
+                    title="拖拽调整文本框宽度"
+                    className={`absolute top-1/2 -right-1 -translate-y-1/2 w-2 h-5 cursor-ew-resize rounded-full bg-sky-500 transition ${
+                      isSelected ? 'opacity-80' : 'opacity-0 group-hover:opacity-60'
+                    }`}
+                  />
+                </div>
+              );
+            }
+
+            // 4. IMAGE CARD
+            if (item.type === 'image') {
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: item.x,
+                    top: item.y,
+                    width: item.width,
+                    height: item.height,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxUrl(item.url);
+                  }}
+                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden flex flex-col ${
+                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : 'hover:shadow-lg'
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                >
+                  <img
+                    src={item.url}
+                    alt={item.caption || '图片'}
+                    className="w-full flex-1 object-cover min-h-0"
+                    draggable={false}
+                  />
+                  {item.caption && (
+                    <div className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 truncate">
+                      {item.caption}
+                    </div>
+                  )}
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      preDragSnapshotRef.current = {
+                        items: board.items,
+                        connectors: board.connectors,
+                      };
+                      dragRef.current = {
+                        kind: 'resize',
+                        itemId: item.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        origX: item.x,
+                        origY: item.y,
+                        origW: item.width,
+                        origH: item.height,
+                      };
+                    }}
+                    title="拖拽调整图片大小"
+                    className={`absolute bottom-1.5 right-1.5 w-5 h-5 cursor-nwse-resize rounded-md bg-white/90 dark:bg-slate-700/90 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
+                      isSelected ? 'opacity-100' : 'opacity-45 group-hover:opacity-100'
+                    }`}
+                  >
+                    <svg viewBox="0 0 12 12" className="w-3 h-3">
+                      <path
+                        d="M10 2L2 10M10 6L6 10"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              );
+            }
+
+            // 5. BOOKMARK / WEB LINK CARD
+            if (item.type === 'link') {
+              const host = item.siteName || getSiteHostname(item.url);
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: item.x,
+                    top: item.y,
+                    width: item.width,
+                    height: item.height,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
+                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                >
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    title={item.url}
+                    onClick={(e) => {
+                      // Suppress the click that trails a drag gesture.
+                      if (Date.now() - lastDragEndAtRef.current < CLICK_AFTER_DRAG_MS) {
+                        e.preventDefault();
+                      }
+                    }}
+                    className="flex h-full w-full flex-col gap-2 p-3.5 no-underline"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
+                        <Globe className="w-4 h-4 text-slate-400" />
+                        <img
+                          src={getSiteFavicon(item.url, 64)}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          }}
+                          className="absolute inset-0 w-full h-full object-contain p-1 bg-white"
+                        />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2 break-words">
+                          {item.title || host}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 min-w-0">
+                          <span className="truncate">{host}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition" />
+                        </div>
+                      </div>
+                    </div>
+                    {item.description && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3 break-words">
+                        {item.description}
+                      </p>
+                    )}
+                  </a>
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      preDragSnapshotRef.current = {
+                        items: board.items,
+                        connectors: board.connectors,
+                      };
+                      dragRef.current = {
+                        kind: 'resize',
+                        itemId: item.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        origX: item.x,
+                        origY: item.y,
+                        origW: item.width,
+                        origH: item.height,
+                      };
+                    }}
+                    title="拖拽调整链接卡片大小"
+                    className={`absolute bottom-1.5 right-1.5 w-5 h-5 cursor-nwse-resize rounded-md bg-white/90 dark:bg-slate-700/90 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
+                      isSelected ? 'opacity-100' : 'opacity-45 group-hover:opacity-100'
+                    }`}
+                  >
+                    <svg viewBox="0 0 12 12" className="w-3 h-3">
+                      <path
+                        d="M10 2L2 10M10 6L6 10"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              );
+            }
+
+            // 6. VIDEO / YOUTUBE CARD
+            if (item.type === 'video') {
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    left: item.x,
+                    top: item.y,
+                    width: item.width,
+                    height: item.height,
+                  }}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md flex flex-col overflow-hidden ${
+                    isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : 'hover:shadow-lg'
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                >
+                  {/* Dedicated top drag handle bar so playing videos can always be dragged */}
+                  <div className="h-7 px-2.5 flex items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700/70 cursor-grab active:cursor-grabbing shrink-0 select-none">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                        {item.title || '视频卡片'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex-1 min-h-0 p-2">
+                    <YouTubeCard
+                      url={item.url}
+                      youtubeId={item.youtubeId}
+                      title={item.title}
+                      isDragging={isDragging}
+                      fill
+                    />
+                  </div>
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      preDragSnapshotRef.current = {
+                        items: board.items,
+                        connectors: board.connectors,
+                      };
+                      dragRef.current = {
+                        kind: 'resize',
+                        itemId: item.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        origX: item.x,
+                        origY: item.y,
+                        origW: item.width,
+                        origH: item.height,
+                      };
+                    }}
+                    title="拖拽等比调整大小（按住 Shift 可自由调整）"
+                    className={`absolute bottom-1 right-1 z-20 w-5 h-5 cursor-nwse-resize rounded-md bg-white/95 dark:bg-slate-700/95 border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center text-slate-600 dark:text-slate-200 transition ${
+                      isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    <svg viewBox="0 0 12 12" className="w-3 h-3">
+                      <path
+                        d="M10 2L2 10M10 6L6 10"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              );
+            }
+
+            // 7. LIST / CHECKLIST CARD
+            if (item.type === 'list') {
+              return (
+                <ListCard
+                  key={item.id}
+                  item={item}
+                  isSelected={isSelected}
+                  isConnSource={isConnSource}
+                  isDark={isDark}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onResizePointerDown={(e) => {
+                    preDragSnapshotRef.current = {
+                      items: board.items,
+                      connectors: board.connectors,
+                    };
+                    dragRef.current = {
+                      kind: 'resize',
+                      itemId: item.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: item.x,
+                      origY: item.y,
+                      origW: item.width,
+                    };
+                  }}
+                  onUpdateItem={(updated, commit) => {
+                    const nextItems = board.items.map((i) =>
+                      i.id === item.id ? updated : i
+                    );
+                    if (commit) commitChange(nextItems);
+                    else onUpdateBoard({ ...board, items: nextItems });
+                  }}
+                />
+              );
+            }
+
+            return null;
+          })}
+
+          {/* Unified Ghost Module Preview (matches exact shape, font, padding & wrapping of dragged node(s)) */}
+          {(siblingDrop || snapTarget) &&
+            (() => {
+              const ghost = siblingDrop || snapTarget!;
+              const isLeftGhost = ghost.direction === 'left';
+              const allBoxes: Array<GhostBox & { showBadge?: boolean }> = [
+                {
+                  x: ghost.ghostX,
+                  y: ghost.ghostY,
+                  width: ghost.ghostWidth,
+                  height: ghost.ghostHeight,
+                  borderRadius: ghost.borderRadius,
+                  fontSize: ghost.fontSize,
+                  fontWeight: ghost.fontWeight,
+                  emoji: ghost.emoji,
+                  text: ghost.text,
+                  stroke: ghost.stroke,
+                  showBadge: Boolean(ghost.mergeCount && ghost.mergeCount > 1),
+                },
+                ...(ghost.extraGhosts || []),
+              ];
+              return allBoxes.map((box, idx) => (
+                <div
+                  key={`ghost-box-${idx}`}
+                  style={{
+                    left: box.x,
+                    top: box.y,
+                    width: box.width,
+                    minHeight: box.height,
+                    borderRadius: box.borderRadius,
+                    outline: `2px dashed ${box.stroke}`,
+                    outlineOffset: '-1px',
+                    backgroundColor: `${box.stroke}14`,
+                  }}
+                  className="absolute pointer-events-none px-2 py-0.5 shadow-sm transition-all duration-75"
+                >
+                  <div
+                    style={{
+                      color: box.stroke,
+                      fontSize: box.fontSize,
+                      fontWeight: box.fontWeight,
+                    }}
+                    className={`leading-snug whitespace-pre-wrap break-words opacity-85 ${
+                      isLeftGhost ? 'text-right' : 'text-left'
+                    }`}
+                  >
+                    {box.emoji && <span className="mr-1">{box.emoji}</span>}
+                    {box.text}
+                  </div>
+                  {box.showBadge && ghost.mergeCount && (
+                    <span
+                      style={{ backgroundColor: box.stroke }}
+                      className="absolute -top-2.5 -right-2 px-1.5 py-0.5 rounded-full text-white text-[10px] font-semibold leading-none shadow-xs"
+                    >
+                      +{ghost.mergeCount - 1}
+                    </span>
+                  )}
+                </div>
+              ));
+            })()}
+
+          {/* Cursor-Following Placement Preview */}
+          {hoverCanvasPos && tool === 'mindmap' && (
+            <div
+              style={{
+                left: Math.round(hoverCanvasPos.x - 58),
+                top: Math.round(hoverCanvasPos.y - 24),
+                width: 116,
+              }}
+              className="absolute pointer-events-none rounded-xl bg-white/85 border-2 border-dashed border-violet-400 shadow-sm px-5 py-2.5 opacity-75"
+            >
+              <div className="font-semibold text-center text-[15px] text-slate-800">
+                中心主题
+              </div>
+            </div>
+          )}
+
+          {hoverCanvasPos &&
+            tool === 'sticky' &&
+            (() => {
+              const colors: StickyColor[] = [
+                'yellow',
+                'pink',
+                'blue',
+                'green',
+                'purple',
+                'orange',
+              ];
+              const stickyCount = board.items.filter((i) => i.type === 'sticky').length;
+              const st = STICKY_COLORS[colors[stickyCount % colors.length]];
+              return (
+                <div
+                  style={{
+                    left: Math.round(hoverCanvasPos.x - 140),
+                    top: Math.round(hoverCanvasPos.y - 105),
+                    width: 280,
+                    height: 210,
+                  }}
+                  className={`absolute pointer-events-none rounded-lg border-2 border-dashed ${st.bg} ${st.border} ${st.text} shadow-sm p-4 opacity-75`}
+                >
+                  <span className="text-sm opacity-60 italic">点击放置便签...</span>
+                </div>
+              );
+            })()}
+
+          {hoverCanvasPos && tool === 'list' && (
+            <div
+              style={{
+                left: Math.round(hoverCanvasPos.x - 140),
+                top: Math.round(hoverCanvasPos.y - 60),
+                width: 280,
+              }}
+              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 shadow-sm overflow-hidden opacity-80"
+            >
+              <div className="h-1.5 w-full bg-violet-500" />
+              <div className="p-3.5 space-y-2">
+                <div className="text-sm font-bold text-slate-800">待办清单</div>
+                <div className="space-y-1.5 text-xs text-slate-500">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3.5 h-3.5 rounded border border-slate-300 inline-block" />
+                    <span>第一项任务</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-3.5 h-3.5 rounded border border-slate-300 inline-block" />
+                    <span>第二项任务</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {hoverCanvasPos && tool === 'text' && (
+            <div
+              style={{
+                left: Math.round(hoverCanvasPos.x - 10),
+                top: Math.round(hoverCanvasPos.y - 16),
+                width: 260,
+              }}
+              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-sky-400 bg-white/70 px-3 py-2 opacity-75"
+            >
+              <div className="text-xl text-slate-500">点击输入文字...</div>
+            </div>
+          )}
+
+          {/* Alignment Guides */}
+          {alignGuides?.x !== undefined && (
+            <div
+              style={{
+                left: alignGuides.x.pos,
+                top: alignGuides.x.from,
+                height: Math.max(20, alignGuides.x.to - alignGuides.x.from),
+              }}
+              className="absolute w-px border-l border-dashed border-violet-500 pointer-events-none"
+            >
+              <span className="absolute -top-1 -left-[3px] w-1.5 h-1.5 rounded-full bg-violet-500" />
+              <span className="absolute -bottom-1 -left-[3px] w-1.5 h-1.5 rounded-full bg-violet-500" />
+            </div>
+          )}
+          {alignGuides?.y !== undefined && (
+            <div
+              style={{
+                top: alignGuides.y.pos,
+                left: alignGuides.y.from,
+                width: Math.max(20, alignGuides.y.to - alignGuides.y.from),
+              }}
+              className="absolute h-px border-t border-dashed border-violet-500 pointer-events-none"
+            >
+              <span className="absolute -left-1 -top-[3px] w-1.5 h-1.5 rounded-full bg-violet-500" />
+              <span className="absolute -right-1 -top-[3px] w-1.5 h-1.5 rounded-full bg-violet-500" />
+            </div>
+          )}
+
+          {/* Marquee Selection Box */}
+          {selectionBox && (
+            <div
+              style={{
+                left: Math.min(selectionBox.startX, selectionBox.curX),
+                top: Math.min(selectionBox.startY, selectionBox.curY),
+                width: Math.abs(selectionBox.curX - selectionBox.startX),
+                height: Math.abs(selectionBox.curY - selectionBox.startY),
+              }}
+              className="absolute border border-violet-500 bg-violet-500/10 rounded-lg pointer-events-none"
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Media Insert Modal */}
+      {mediaModal && (
+        <MediaModal
+          initialMode={mediaModal.mode}
+          targetLabel={
+            mediaModal.targetNodeId
+              ? (itemMap.get(mediaModal.targetNodeId) as MindMapNodeItem | undefined)?.text ||
+                '思维导图节点'
+              : '自由白板'
+          }
+          onClose={() => setMediaModal(null)}
+          onConfirm={handleMediaConfirm}
+        />
+      )}
+
+      {/* Image Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-6"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            onClick={() => setLightboxUrl(null)}
+            className="absolute top-5 right-5 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="大图预览"
+            className="max-w-full max-h-full rounded-xl shadow-2xl object-contain"
+          />
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Modal */}
+      {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
+    </div>
+  );
+};

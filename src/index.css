@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/* Class-driven dark mode: the root <html> gets .dark from the theme system.
+   This lets users force a theme instead of only following the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    font-size: 16px;
+  }
+  @media (min-width: 1600px) {
+    html {
+      font-size: 17.5px;
+    }
+  }
+  @media (min-width: 1920px) {
+    html {
+      font-size: 19px;
+    }
+  }
+  @media (min-width: 2400px) {
+    html {
+      font-size: 21px;
+    }
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* WBoard brand gradient — ins-inspired warm spectrum, shared with the logo */
+:root {
+  --wb-brand-gradient: linear-gradient(135deg, #FEDA75 0%, #FA7E1E 22%, #D62976 48%, #962FBF 74%, #4F5BD5 100%);
+  --wb-brand-gradient-strong: linear-gradient(135deg, #F5B93F 0%, #ED6A2C 24%, #D62976 50%, #8B2FC0 76%, #4F5BD5 100%);
+  /* Canvas dot-grid colors, consumed by inline styles in BoardEditor */
+  --wb-canvas-bg: #F8FAFC;
+  --wb-canvas-dot: #CBD5E1;
+}
+
+.dark {
+  --wb-canvas-bg: #0B1120;
+  --wb-canvas-dot: #1E293B;
+  --wb-minimap-grid: #334155;
+  /* Dashboard board thumbnails follow the dark surface */
+  --wb-thumb-bg: #111827;
+  --wb-thumb-dot: #233043;
+  --wb-thumb-card: #1E293B;
+}
+
+.wb-brand-gradient {
+  background-image: var(--wb-brand-gradient);
+}
+
+.wb-brand-gradient-strong {
+  background-image: var(--wb-brand-gradient-strong);
+}
+
+.wb-brand-text {
+  background-image: var(--wb-brand-gradient-strong);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted-glass surfaces for the editor toolbars and floating panels.
+   Dark variant floats over the light canvas; light variant sits on neutral areas. */
+.glass-dark {
+  background-color: rgba(24, 26, 34, 0.74);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 18px 42px -14px rgba(15, 23, 42, 0.55),
+    0 6px 14px -8px rgba(15, 23, 42, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.glass-light {
+  background-color: rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 12px 32px -12px rgba(15, 23, 42, 0.2),
+    0 2px 8px -3px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* In dark mode every "light glass" surface becomes dark glass automatically,
+   so toolbars / minimap / menus need no per-component overrides. */
+.dark .glass-light {
+  background-color: rgba(24, 26, 34, 0.74);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 16px 38px -14px rgba(0, 0, 0, 0.6),
+    0 4px 12px -6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}

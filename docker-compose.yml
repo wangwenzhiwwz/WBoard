@@ -1,0 +1,27 @@
+services:
+  wboard:
+    build: .
+    container_name: wboard
+    ports:
+      - "679:80"
+    restart: unless-stopped
+    depends_on:
+      - wboard-api
+
+  # Cloud sync API: zero-dependency Node service (see server/Dockerfile).
+  wboard-api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: wboard-api
+    restart: unless-stopped
+    environment:
+      # Shared login password for cloud sync; changing it switches to a fresh
+      # data space (spaces are derived from the password hash).
+      - WBOARD_SYNC_PASSWORD=${WBOARD_SYNC_PASSWORD:-changeme}
+    # Named volume so `docker compose up -d --build` never wipes cloud data.
+    volumes:
+      - wboard-api-data:/app/server/data
+
+volumes:
+  wboard-api-data:
