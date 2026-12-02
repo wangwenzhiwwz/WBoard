@@ -1416,9 +1416,43 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 ),
               })
             }
+            onBlur={() => onCommitChange(board.items)}
             placeholder="链接标题..."
             className="w-32 px-2 py-1 rounded-lg bg-white/10 text-white placeholder:text-slate-400 border border-transparent focus:border-sky-400 focus:outline-none text-xs"
           />
+          <button
+            onClick={() =>
+              openPrompt({
+                title: '修改书签网址',
+                placeholder: 'https://example.com',
+                value: selectedItem.url,
+                onConfirm: (nextUrl: string) => {
+                  const trimmed = nextUrl.trim();
+                  if (!trimmed) return;
+                  const normalized = /^https?:\/\//i.test(trimmed)
+                    ? trimmed
+                    : `https://${trimmed}`;
+                  let host = selectedItem.siteName;
+                  try {
+                    host = new URL(normalized).hostname.replace(/^www\./i, '');
+                  } catch {
+                    return;
+                  }
+                  onCommitChange(
+                    board.items.map((i) =>
+                      i.id === selectedItem.id && i.type === 'link'
+                        ? { ...i, url: normalized, siteName: host }
+                        : i
+                    )
+                  );
+                },
+              })
+            }
+            title="修改书签网址"
+            className="px-2 py-1 rounded-lg hover:bg-white/10 text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+          >
+            改网址
+          </button>
           <a
             href={selectedItem.url}
             target="_blank"

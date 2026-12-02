@@ -46,6 +46,28 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
   }, [value]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Markdown inline shortcuts: Ctrl/Cmd + B (**bold**) & Ctrl/Cmd + I (*italic*)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'b' || k === 'i') {
+        e.preventDefault();
+        const el = e.currentTarget;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        const marker = k === 'b' ? '**' : '*';
+        const selected = value.slice(start, end);
+        const nextVal =
+          value.slice(0, start) + marker + selected + marker + value.slice(end);
+        onChange(nextVal);
+        requestAnimationFrame(() => {
+          const cursorStart = start + marker.length;
+          const cursorEnd = end + marker.length;
+          el.setSelectionRange(cursorStart, cursorEnd);
+        });
+        return;
+      }
+    }
+
     if (enableListContinue && e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       const el = e.currentTarget;
       const start = el.selectionStart;
@@ -53,7 +75,7 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
       if (start === end) {
         const lineStart = value.lastIndexOf('\n', start - 1) + 1;
         const currentLine = value.slice(lineStart, start);
-        const bulletMatch = currentLine.match(/^(\s*)(• )(.*)$/);
+        const bulletMatch = currentLine.match(/^(\s*)(• |- |\* )(.*)$/);
         const numMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)$/);
         const checkMatch = currentLine.match(/^(\s*)(\[[ xX]\]\s+)(.*)$/);
 
@@ -62,7 +84,7 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
 
         if (bulletMatch) {
           isEmptyItem = bulletMatch[3].trim() === '';
-          prefixToInsert = `${bulletMatch[1]}• `;
+          prefixToInsert = `${bulletMatch[1]}${bulletMatch[2]}`;
         } else if (numMatch) {
           isEmptyItem = numMatch[3].trim() === '';
           prefixToInsert = `${numMatch[1]}${Number(numMatch[2]) + 1}. `;

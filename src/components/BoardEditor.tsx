@@ -161,13 +161,6 @@ function buildBranchPath(
 const DRAG_EDIT_GRACE_MS = 350;
 
 /**
- * A drag that starts on a bookmark card also ends with a `click` on the card's
- * anchor, which would open the page the user was only trying to move. Clicks
- * landing this soon after a real drag are swallowed.
- */
-const CLICK_AFTER_DRAG_MS = 220;
-
-/**
  * A press only becomes a drag after the pointer travels this far. Without it a
  * normal click with a millimetre of hand jitter rewrote the board, pushed an
  * undo snapshot and swallowed the click on link cards.
@@ -4471,48 +4464,32 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     />
                   ) : (
                     <div
-                      className={`leading-normal whitespace-pre-wrap break-words ${textStyleClass} ${textAlignClass}`}
+                      className={`leading-normal break-words ${textStyleClass} ${textAlignClass}`}
                     >
                       {item.text ? (
-                        item.text.split('\n').map((line, idx) => {
-                          const todoMatch = line.match(/^\[( |x|X)\]\s+(.*)$/);
-                          if (todoMatch) {
-                            const checked = todoMatch[1].toLowerCase() === 'x';
-                            return (
-                              <div key={idx} className="flex items-start gap-2 my-0.5">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onPointerDown={(e) => e.stopPropagation()}
-                                  onChange={() => {
-                                    const allLines = item.text.split('\n');
-                                    allLines[idx] = `${checked ? '[ ]' : '[x]'} ${
-                                      todoMatch[2]
-                                    }`;
-                                    commitChange(
-                                      board.items.map((i) =>
-                                        i.id === item.id && i.type === 'text'
-                                          ? { ...i, text: allLines.join('\n') }
-                                          : i
-                                      )
-                                    );
-                                  }}
-                                  className="mt-1 rounded border-slate-300 text-sky-600 focus:ring-0 cursor-pointer"
-                                />
-                                <span className={checked ? 'line-through opacity-50' : ''}>
-                                  {todoMatch[2]}
-                                </span>
-                              </div>
-                            );
+                        <StickyRichText
+                          text={item.text}
+                          onToggleCheckbox={(nextText) =>
+                            commitChange(
+                              board.items.map((i) =>
+                                i.id === item.id && i.type === 'text'
+                                  ? { ...i, text: nextText }
+                                  : i
+                              )
+                            )
                           }
-                          return (
-                            <div key={idx} className="min-h-[1.2em]">
-                              {line}
-                            </div>
-                          );
-                        })
+                          onReorderTodos={(nextText) =>
+                            commitChange(
+                              board.items.map((i) =>
+                                i.id === item.id && i.type === 'text'
+                                  ? { ...i, text: nextText }
+                                  : i
+                              )
+                            )
+                          }
+                        />
                       ) : (
-                        <span className="opacity-40">双击输入文字</span>
+                        <span className="opacity-40">双击输入文字（支持 Markdown）</span>
                       )}
                     </div>
                   )}
@@ -4620,55 +4597,189 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     left: item.x,
                     top: item.y,
                     width: item.width,
-                    height: item.height,
+                    minHeight: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startEditing(item.id);
+                  }}
                   className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
                     isSelected ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    title={item.url}
-                    onClick={(e) => {
-                      // Suppress the click that trails a drag gesture.
-                      if (Date.now() - lastDragEndAtRef.current < CLICK_AFTER_DRAG_MS) {
-                        e.preventDefault();
-                      }
-                    }}
-                    className="flex h-full w-full flex-col gap-2 p-3.5 no-underline"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
-                        <Globe className="w-4 h-4 text-slate-400" />
-                        <img
-                          src={getSiteFavicon(item.url, 64)}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  {isEditing ? (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="p-3.5 space-y-2 text-xs"
+                    >
+                      <input
+                        autoFocus
+                        type="text"
+                        value={item.title || ''}
+                        placeholder="书签标题..."
+                        onChange={(e) =>
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'link'
+                                ? { ...i, title: e.target.value }
+                                : i
+                            ),
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === 'Escape') {
+                            e.preventDefault();
+                            finishEditing(item.id);
+                          }
+                        }}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-semibold focus:outline-none focus:border-sky-400"
+                      />
+                      <input
+                        type="text"
+                        value={item.url}
+                        placeholder="https://example.com"
+                        onChange={(e) => {
+                          const rawUrl = e.target.value;
+                          const normalized = normalizeSiteUrl(rawUrl);
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'link'
+                                ? {
+                                    ...i,
+                                    url: rawUrl,
+                                    siteName: normalized ? getSiteHostname(normalized) : i.siteName,
+                                  }
+                                : i
+                            ),
+                          });
+                        }}
+                        onBlur={() => {
+                          const normalized = normalizeSiteUrl(item.url);
+                          if (normalized && normalized !== item.url) {
+                            onUpdateBoard({
+                              ...board,
+                              items: board.items.map((i) =>
+                                i.id === item.id && i.type === 'link'
+                                  ? {
+                                      ...i,
+                                      url: normalized,
+                                      siteName: getSiteHostname(normalized),
+                                    }
+                                  : i
+                              ),
+                            });
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === 'Escape') {
+                            e.preventDefault();
+                            const normalized = normalizeSiteUrl(item.url);
+                            if (normalized) {
+                              commitChange(
+                                board.items.map((i) =>
+                                  i.id === item.id && i.type === 'link'
+                                    ? {
+                                        ...i,
+                                        url: normalized,
+                                        siteName: getSiteHostname(normalized),
+                                      }
+                                    : i
+                                )
+                              );
+                            }
+                            setEditingId(null);
+                          }
+                        }}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 focus:outline-none focus:border-sky-400"
+                      />
+                      <textarea
+                        rows={2}
+                        value={item.description || ''}
+                        placeholder="备注说明（可选）..."
+                        onChange={(e) =>
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'link'
+                                ? { ...i, description: e.target.value }
+                                : i
+                            ),
+                          })
+                        }
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 resize-none focus:outline-none focus:border-sky-400"
+                      />
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const normalized = normalizeSiteUrl(item.url) || item.url;
+                            commitChange(
+                              board.items.map((i) =>
+                                i.id === item.id && i.type === 'link'
+                                  ? {
+                                      ...i,
+                                      url: normalized,
+                                      siteName: getSiteHostname(normalized),
+                                    }
+                                  : i
+                              )
+                            );
+                            setEditingId(null);
                           }}
-                          className="absolute inset-0 w-full h-full object-contain p-1 bg-white"
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2 break-words">
-                          {item.title || host}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 min-w-0">
-                          <span className="truncate">{host}</span>
-                          <ExternalLink className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition" />
-                        </div>
+                          className="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-medium cursor-pointer"
+                        >
+                          完成
+                        </button>
                       </div>
                     </div>
-                    {item.description && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3 break-words">
-                        {item.description}
-                      </p>
-                    )}
-                  </a>
+                  ) : (
+                    <div className="flex h-full w-full flex-col gap-2 p-3.5 select-none">
+                      <div className="flex items-start gap-2.5">
+                        <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
+                          <Globe className="w-4 h-4 text-slate-400" />
+                          <img
+                            key={item.url}
+                            src={getSiteFavicon(item.url, 64)}
+                            alt=""
+                            draggable={false}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                            className="absolute inset-0 w-full h-full object-contain p-1 bg-white"
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2 break-words">
+                            {item.title || host}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 min-w-0">
+                            <span className="truncate">{host}</span>
+                          </div>
+                        </div>
+                        <a
+                          href={normalizeSiteUrl(item.url) || item.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          title={`打开 ${item.url}`}
+                          draggable={false}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-500/15 transition cursor-pointer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                      {item.description && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3 break-words">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div
                     onPointerDown={(e) => {
                       e.stopPropagation();
