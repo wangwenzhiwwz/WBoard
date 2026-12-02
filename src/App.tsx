@@ -784,6 +784,32 @@ export function App() {
     );
   };
 
+  const handleMoveFolder = (oldPath: string, targetParentPath?: string) => {
+    if (
+      targetParentPath === oldPath ||
+      (targetParentPath && targetParentPath.startsWith(`${oldPath}/`))
+    ) {
+      return;
+    }
+    const leaf = oldPath.split('/').pop() || oldPath;
+    const newPath = targetParentPath ? `${targetParentPath}/${leaf}` : leaf;
+    if (newPath === oldPath) return;
+    const now = Date.now();
+    setBoards((prev) =>
+      prev.map((b) => {
+        if (b.folder === oldPath) return { ...b, folder: newPath, updatedAt: now };
+        if (b.folder?.startsWith(`${oldPath}/`)) {
+          return {
+            ...b,
+            folder: `${newPath}${b.folder.slice(oldPath.length)}`,
+            updatedAt: now,
+          };
+        }
+        return b;
+      })
+    );
+  };
+
   const handleUpdateBoard = useCallback((updated: Board) => {
     setBoards((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
   }, []);
@@ -1053,6 +1079,7 @@ export function App() {
         onMoveBoardToFolder={handleMoveBoardToFolder}
         onRenameFolder={handleRenameFolder}
         onDeleteFolder={handleDeleteFolder}
+        onMoveFolder={handleMoveFolder}
         onToggleStar={handleToggleStar}
         onRenameBoard={handleRenameBoard}
         onDuplicateBoard={handleDuplicateBoard}
