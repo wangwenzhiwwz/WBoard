@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Play, ExternalLink, Film, Link2 } from 'lucide-react';
 import {
   extractYouTubeId,
@@ -42,6 +42,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
   isDragging = false,
 }) => {
   const [playing, setPlaying] = useState(false);
+  const playBtnDownRef = useRef<{ x: number; y: number } | null>(null);
   const resolvedId = youtubeId ?? extractYouTubeId(url);
   const frameClass = fill ? 'w-full h-full' : 'w-full aspect-video rounded-lg';
 
@@ -106,12 +107,19 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
         <div className="absolute inset-0 bg-black/20 group-hover/yt:bg-black/30 transition flex items-center justify-center pointer-events-none">
           <button
             type="button"
-            onPointerDown={stop}
+            onPointerDown={(e) => {
+              playBtnDownRef.current = { x: e.clientX, y: e.clientY };
+            }}
             onClick={(e) => {
               e.stopPropagation();
+              const down = playBtnDownRef.current;
+              playBtnDownRef.current = null;
+              if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
+                return;
+              }
               setPlaying(true);
             }}
-            title="点击播放视频"
+            title="点击播放视频（按住可拖拽）"
             className={`${
               compact ? 'w-9 h-9' : 'w-12 h-12'
             } pointer-events-auto rounded-full flex items-center justify-center shadow-lg hover:scale-110 ${GLASS_OVERLAY_BTN}`}
@@ -125,6 +133,7 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           href={watchUrl}
           target="_blank"
           rel="noreferrer"
+          draggable={false}
           onPointerDown={stop}
           onClick={stop}
           title="在 YouTube 打开"

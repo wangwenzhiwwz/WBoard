@@ -39,6 +39,7 @@ import {
   Table2,
   Workflow,
   Map as MapIcon,
+  GripHorizontal,
 } from 'lucide-react';
 import type {
   Board,
@@ -4938,10 +4939,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     height: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
-                  className={`group absolute pointer-events-auto bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-md overflow-hidden ${
+                  className={`group absolute pointer-events-auto bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-md overflow-hidden cursor-grab active:cursor-grabbing ${
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
+                  {/* Frosted-glass drag pill so video can always be dragged even while playing */}
+                  <div
+                    title="拖拽移动视频位置"
+                    className={`absolute top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-slate-900/45 hover:bg-slate-900/65 text-white backdrop-blur-md border border-white/20 shadow-sm cursor-grab active:cursor-grabbing flex items-center justify-center transition-opacity ${
+                      isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    <GripHorizontal className="w-3.5 h-3.5" />
+                  </div>
                   <div className="w-full h-full">
                     <YouTubeCard
                       url={item.url}
