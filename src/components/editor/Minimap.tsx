@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Map as MapIcon, X } from 'lucide-react';
+import { LocateFixed, Map as MapIcon, X } from 'lucide-react';
 import type { BoardItem, Viewport } from '../../types/board';
 import { estimateNodeHeight } from '../../utils/mindmapLayout';
 import { LIST_CARD_COLORS, NODE_COLORS, STICKY_COLORS } from '../../utils/theme';
@@ -12,6 +12,7 @@ interface MinimapProps {
   canvasHeight: number;
   open: boolean;
   onToggle: () => void;
+  onFitScreen?: () => void;
   onPanTo: (nextViewportX: number, nextViewportY: number) => void;
 }
 
@@ -34,22 +35,14 @@ export const Minimap: React.FC<MinimapProps> = ({
   canvasHeight,
   open,
   onToggle,
+  onFitScreen,
   onPanTo,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
   if (!open) {
-    return (
-      <button
-        onClick={onToggle}
-        title="显示画布缩略导航"
-        className="glass-light absolute bottom-4 left-4 z-30 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:brightness-105 cursor-pointer transition dark:text-slate-300 dark:hover:text-white"
-      >
-        <MapIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-        导航图
-      </button>
-    );
+    return null;
   }
 
   const visibleItems = items.filter((i) => !hiddenNodeIds.has(i.id));
@@ -64,7 +57,14 @@ export const Minimap: React.FC<MinimapProps> = ({
   let maxY = vpWorldY + vpWorldH;
 
   for (const item of visibleItems) {
-    const h = item.type === 'mindmap' ? estimateNodeHeight(item) : item.height || 48;
+    const h =
+      item.type === 'mindmap'
+        ? estimateNodeHeight(item)
+        : item.type === 'list'
+        ? Math.max(90, 68 + item.entries.length * 28)
+        : item.type === 'table'
+        ? Math.max(100, (item.title ? 40 : 12) + item.rows.length * 32)
+        : item.height || 48;
     minX = Math.min(minX, item.x);
     minY = Math.min(minY, item.y);
     maxX = Math.max(maxX, item.x + item.width);
@@ -89,9 +89,14 @@ export const Minimap: React.FC<MinimapProps> = ({
   const clientToWorld = (clientX: number, clientY: number) => {
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return null;
+    const scale = Math.min(rect.width / worldW, rect.height / worldH);
+    const drawnW = worldW * scale;
+    const drawnH = worldH * scale;
+    const offsetX = (rect.width - drawnW) / 2;
+    const offsetY = (rect.height - drawnH) / 2;
     return {
-      x: minX + ((clientX - rect.left) / rect.width) * worldW,
-      y: minY + ((clientY - rect.top) / rect.height) * worldH,
+      x: minX + (clientX - rect.left - offsetX) / scale,
+      y: minY + (clientY - rect.top - offsetY) / scale,
     };
   };
 
@@ -161,26 +166,37 @@ export const Minimap: React.FC<MinimapProps> = ({
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="glass-light absolute bottom-4 left-4 z-30 rounded-2xl p-2 w-52 select-none"
+      className="glass-light absolute bottom-16 right-4 z-30 rounded-2xl p-2 w-56 select-none shadow-lg"
     >
       <div className="flex items-center justify-between px-1 pb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-300">
         <span className="flex items-center gap-1.5">
           <MapIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
           画布导航
-          <span className="font-normal text-slate-400 dark:text-slate-500">{visibleItems.length} 个元素</span>
+          <span className="font-normal text-slate-400 dark:text-slate-500">{visibleItems.length}</span>
         </span>
-        <button
-          onClick={onToggle}
-          title="收起导航图"
-          className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer transition dark:hover:bg-white/10 dark:text-slate-500 dark:hover:text-slate-200"
-        >
-          <X className="w-3 h-3" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          {onFitScreen && (
+            <button
+              onClick={onFitScreen}
+              title="画面归位 (F)"
+              className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-violet-600 cursor-pointer transition dark:hover:bg-white/10 dark:text-slate-400 dark:hover:text-violet-300"
+            >
+              <LocateFixed className="w-3 h-3" />
+            </button>
+          )}
+          <button
+            onClick={onToggle}
+            title="收起导航图"
+            className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer transition dark:hover:bg-white/10 dark:text-slate-500 dark:hover:text-slate-200"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
       </div>
       <svg
         ref={svgRef}
         viewBox={`${minX} ${minY} ${worldW} ${worldH}`}
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         className="w-full h-32 rounded-xl bg-slate-50/80 border border-slate-200/80 cursor-crosshair touch-none dark:bg-slate-950/50 dark:border-white/10"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -216,13 +232,17 @@ export const Minimap: React.FC<MinimapProps> = ({
               ? estimateNodeHeight(item)
               : item.type === 'list'
               ? Math.max(90, 68 + item.entries.length * 28)
+              : item.type === 'table'
+              ? Math.max(100, (item.title ? 40 : 12) + item.rows.length * 32)
               : item.height || 42;
           const fill =
             item.type === 'mindmap'
               ? NODE_COLORS[item.color]?.stroke || '#8B5CF6'
+              : item.type === 'flow'
+              ? NODE_COLORS[item.color]?.bg || '#3B82F6'
               : item.type === 'sticky'
               ? STICKY_COLORS[item.color]?.swatch || '#FCD34D'
-              : item.type === 'list'
+              : item.type === 'list' || item.type === 'table'
               ? LIST_CARD_COLORS[item.color || 'purple']?.accent || '#8B5CF6'
               : item.type === 'video'
               ? '#F43F5E'

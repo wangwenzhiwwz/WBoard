@@ -38,6 +38,7 @@ import {
   ListTodo,
   Table2,
   Workflow,
+  Map as MapIcon,
 } from 'lucide-react';
 import type {
   Board,
@@ -598,7 +599,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   } | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
-  const [showMinimap, setShowMinimap] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const headerMenusRef = useRef<HTMLDivElement>(null);
@@ -850,7 +851,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   // Zoom controls (declared before keyboard shortcut useEffect)
   const setZoomAt = useCallback(
     (newZoom: number, pivotClientX?: number, pivotClientY?: number) => {
-      const clamped = Math.min(2.4, Math.max(0.25, newZoom));
+      const clamped = Math.round(Math.min(2.4, Math.max(0.25, newZoom)) * 100) / 100;
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return;
       const px = pivotClientX ?? rect.left + rect.width / 2;
@@ -858,6 +859,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
       const cur = boardRef.current;
       const { x, y, zoom } = cur.viewport;
+      if (Math.abs(clamped - zoom) < 0.001) return;
       const canvasX = (px - rect.left - x) / zoom;
       const canvasY = (py - rect.top - y) / zoom;
 
@@ -894,12 +896,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     const contentW = Math.max(200, maxX - minX);
     const contentH = Math.max(200, maxY - minY);
     const pad = 100;
+    const availW = Math.max(80, rect.width - pad * 2);
+    const availH = Math.max(80, rect.height - pad * 2);
     const zoom = Math.min(
       1.2,
-      Math.max(
-        0.3,
-        Math.min((rect.width - pad * 2) / contentW, (rect.height - pad * 2) / contentH)
-      )
+      Math.max(0.25, Math.min(availW / contentW, availH / contentH))
     );
     const x = (rect.width - contentW * zoom) / 2 - minX * zoom;
     const y = (rect.height - contentH * zoom) / 2 - minY * zoom;
@@ -3566,7 +3567,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         </div>
       )}
 
-      {/* Bottom-Left Minimap */}
+      {/* Bottom-Right Minimap (collapsed by default) */}
       <Minimap
         items={board.items}
         hiddenNodeIds={hiddenNodeIds}
@@ -3575,6 +3576,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         canvasHeight={containerSize.height}
         open={showMinimap}
         onToggle={() => setShowMinimap((v) => !v)}
+        onFitScreen={handleFitScreen}
         onPanTo={(nextX, nextY) =>
           onUpdateBoard({
             ...board,
@@ -3583,36 +3585,52 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         }
       />
 
-      {/* Bottom-Right Zoom Controls */}
-      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 glass-light rounded-2xl px-2 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+      {/* Bottom-Right Zoom & Navigation Controls */}
+      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
         <button
           onClick={() => setZoomAt(board.viewport.zoom - 0.15)}
+          disabled={board.viewport.zoom <= 0.25}
           title="缩小"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 cursor-pointer"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
         <button
           onClick={() => setZoomAt(1)}
           title="重置为 100% (Ctrl+0)"
-          className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 min-w-[48px] text-center cursor-pointer"
+          className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 min-w-[48px] text-center tabular-nums cursor-pointer transition"
         >
           {Math.round(board.viewport.zoom * 100)}%
         </button>
         <button
           onClick={() => setZoomAt(board.viewport.zoom + 0.15)}
+          disabled={board.viewport.zoom >= 2.4}
           title="放大"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
-        <div className="h-4 w-px bg-slate-200 mx-0.5" />
+        <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
         <button
           onClick={handleFitScreen}
-          title="适应画布 (F)"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          title="适应画布 / 归位 (F)"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
         >
           <Maximize2 className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => {
+            if (!showMinimap) handleFitScreen();
+            setShowMinimap((v) => !v);
+          }}
+          title={showMinimap ? '收起画布导航' : '画布导航并归位'}
+          className={`p-1.5 rounded-lg cursor-pointer transition ${
+            showMinimap
+              ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
+              : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <MapIcon className="w-4 h-4" />
         </button>
       </div>
 
