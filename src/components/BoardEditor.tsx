@@ -513,6 +513,12 @@ function estimateItemHeight(item: BoardItem): number {
   return item.height || 48;
 }
 
+function hasMarkdownSyntax(text: string): boolean {
+  return /(^|\n)\s*(#{1,3}\s+|[-*•]\s+|\d+\.\s+|\[[ xX]\]\s+|> )|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\(https?:\/\//.test(
+    text
+  );
+}
+
 /**
  * `autoLayoutMindMap` re-derives every node width from its text. During a pure
  * reorder that makes nodes visibly resize for no reason, so restore the widths
@@ -4173,29 +4179,42 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     </div>
                   )}
                   {isEditing ? (
-                    <AutoSizeTextarea
-                      value={item.text}
-                      placeholder="写下你的灵感...（支持 Markdown）"
-                      enableListContinue
-                      onChange={(val) => {
-                        onUpdateBoard({
-                          ...board,
-                          items: board.items.map((i) =>
-                            i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
-                          ),
-                        });
-                      }}
-                      onBlur={() => finishEditing(item.id)}
-                      onKeyDown={(e) => {
-                        if (
-                          (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ||
-                          e.key === 'Escape'
-                        ) {
-                          finishEditing(item.id);
-                        }
-                      }}
-                      className={`w-full flex-1 min-h-0 overflow-y-auto ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
-                    />
+                    <div className="flex-1 min-h-0 flex flex-col gap-2">
+                      <AutoSizeTextarea
+                        value={item.text}
+                        placeholder="写下你的灵感...（支持 Markdown）"
+                        enableListContinue
+                        onChange={(val) => {
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
+                            ),
+                          });
+                        }}
+                        onBlur={() => finishEditing(item.id)}
+                        onKeyDown={(e) => {
+                          if (
+                            (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ||
+                            e.key === 'Escape'
+                          ) {
+                            finishEditing(item.id);
+                          }
+                        }}
+                        className={`w-full min-h-0 overflow-y-auto ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                      />
+                      {hasMarkdownSyntax(item.text) && (
+                        <div
+                          onMouseDown={(e) => e.preventDefault()}
+                          className={`pt-2 border-t border-dashed border-black/15 dark:border-white/15 break-words ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                        >
+                          <div className="text-[10px] font-semibold uppercase tracking-wider opacity-45 mb-1 select-none">
+                            实时预览
+                          </div>
+                          <StickyRichText text={item.text} />
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto">
                       {item.title && (
@@ -4433,35 +4452,48 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }`}
                 >
                   {isEditing ? (
-                    <AutoSizeTextarea
-                      value={item.text}
-                      placeholder="输入文字..."
-                      enableListContinue
-                      onChange={(val) => {
-                        onUpdateBoard({
-                          ...board,
-                          items: board.items.map((i) =>
-                            i.id === item.id && i.type === 'text' ? { ...i, text: val } : i
-                          ),
-                        });
-                      }}
-                      onBlur={() => {
-                        if (
-                          !item.text.trim() &&
-                          Date.now() - editStartedAtRef.current > 200
-                        ) {
-                          setEditingId(null);
-                          preEditSnapshotRef.current = null;
-                          deleteItem(item.id);
-                        } else {
-                          finishEditing(item.id);
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') finishEditing(item.id);
-                      }}
-                      className={`leading-normal ${textStyleClass} ${textAlignClass}`}
-                    />
+                    <div className="flex flex-col gap-2">
+                      <AutoSizeTextarea
+                        value={item.text}
+                        placeholder="输入文字...（支持 Markdown）"
+                        enableListContinue
+                        onChange={(val) => {
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'text' ? { ...i, text: val } : i
+                            ),
+                          });
+                        }}
+                        onBlur={() => {
+                          if (
+                            !item.text.trim() &&
+                            Date.now() - editStartedAtRef.current > 200
+                          ) {
+                            setEditingId(null);
+                            preEditSnapshotRef.current = null;
+                            deleteItem(item.id);
+                          } else {
+                            finishEditing(item.id);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') finishEditing(item.id);
+                        }}
+                        className={`leading-normal ${textStyleClass} ${textAlignClass}`}
+                      />
+                      {hasMarkdownSyntax(item.text) && (
+                        <div
+                          onMouseDown={(e) => e.preventDefault()}
+                          className={`pt-2 border-t border-dashed border-slate-300/70 dark:border-slate-600/70 leading-normal break-words ${textStyleClass} ${textAlignClass}`}
+                        >
+                          <div className="text-[10px] font-semibold uppercase tracking-wider opacity-45 mb-1 select-none">
+                            实时预览
+                          </div>
+                          <StickyRichText text={item.text} />
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div
                       className={`leading-normal break-words ${textStyleClass} ${textAlignClass}`}
