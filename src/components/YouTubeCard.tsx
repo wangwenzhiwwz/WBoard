@@ -20,8 +20,6 @@ const YouTubeIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-3' }
 
 const GLASS_OVERLAY_BTN =
   'bg-slate-900/45 hover:bg-slate-900/65 text-white backdrop-blur-md border border-white/20 shadow-sm transition cursor-pointer';
-const GLASS_OVERLAY_BADGE =
-  'bg-slate-900/45 text-white backdrop-blur-md border border-white/20 shadow-sm';
 
 interface YouTubeCardProps {
   url: string;
@@ -82,10 +80,10 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
             onPointerDown={stop}
             onClick={stop}
             title="在 YouTube 打开"
-            className={`absolute top-2 right-2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-medium ${GLASS_OVERLAY_BTN}`}
+            className={`absolute top-2 right-2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-semibold ${GLASS_OVERLAY_BTN}`}
           >
             <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
-            在 YouTube 打开
+            YouTube
           </a>
         </div>
       );
@@ -122,13 +120,6 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           </button>
         </div>
 
-        <div
-          className={`absolute top-2 left-2 px-2 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 pointer-events-none ${GLASS_OVERLAY_BADGE}`}
-        >
-          <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
-          YouTube
-        </div>
-
         {/* Direct jump out of the canvas, without starting the inline player. */}
         <a
           href={watchUrl}
@@ -137,10 +128,10 @@ export const YouTubeCard: React.FC<YouTubeCardProps> = ({
           onPointerDown={stop}
           onClick={stop}
           title="在 YouTube 打开"
-          className={`absolute top-2 right-2 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-medium ${GLASS_OVERLAY_BTN}`}
+          className={`absolute top-2 right-2 flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-semibold ${GLASS_OVERLAY_BTN}`}
         >
           <YouTubeIcon className="w-3.5 h-2.5 shrink-0" />
-          打开
+          YouTube
         </a>
 
         {title && !/^youtube(\s*视频|\s*video)?$/i.test(title.trim()) && (
