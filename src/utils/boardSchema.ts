@@ -3,6 +3,8 @@ import type {
   BoardItem,
   BoardTemplate,
   Connector,
+  FlowItem,
+  FlowShape,
   ImageItem,
   LinkItem,
   ListCardColor,
@@ -44,6 +46,9 @@ const STICKY_SIZES = new Set<NonNullable<StickyNoteItem['fontSize']>>([
 const LIST_TYPES = new Set<ListStyleType>(['checklist', 'bullet', 'numbered']);
 const LIST_COLORS = new Set<ListCardColor>([
   'slate', 'purple', 'blue', 'green', 'amber', 'rose',
+]);
+const FLOW_SHAPES = new Set<FlowShape>([
+  'rounded', 'rect', 'pill', 'diamond', 'parallelogram', 'database', 'circle',
 ]);
 const CATEGORIES = new Set<Board['category']>(['mindmap', 'whiteboard', 'hybrid']);
 
@@ -254,6 +259,27 @@ export function normalizeItem(raw: unknown, index = 0): BoardItem | null {
       };
       return item;
     }
+    case 'flow': {
+      const shape: FlowShape = FLOW_SHAPES.has(raw.shape as FlowShape)
+        ? (raw.shape as FlowShape)
+        : 'rounded';
+      const color: NodeColor = NODE_COLORS.has(raw.color as NodeColor)
+        ? (raw.color as NodeColor)
+        : 'blue';
+      const item: FlowItem = {
+        id,
+        type: 'flow',
+        x,
+        y,
+        width: Math.max(80, width),
+        height: Math.max(44, height),
+        shape,
+        text: str(raw.text, '流程节点'),
+        color,
+        filled: flag(raw.filled, false),
+      };
+      return item;
+    }
     case 'image': {
       const url = str(raw.url);
       if (!url) return null;
@@ -331,6 +357,9 @@ function normalizeConnectors(raw: unknown, itemIds: Set<string>): Connector[] {
       toId,
       style: c.style === 'dashed' ? 'dashed' : 'solid',
     };
+    if (c.routing === 'orthogonal' || c.routing === 'straight' || c.routing === 'curve') {
+      conn.routing = c.routing;
+    }
     if (typeof c.label === 'string') conn.label = c.label;
     if (typeof c.color === 'string' && isSafeColor(c.color)) conn.color = c.color;
     out.push(conn);

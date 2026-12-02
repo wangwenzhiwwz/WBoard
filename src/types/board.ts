@@ -162,12 +162,31 @@ export interface TableItem extends BaseBoardItem {
   colWidths?: number[];
 }
 
+export type FlowShape =
+  | 'rounded'
+  | 'rect'
+  | 'pill'
+  | 'diamond'
+  | 'parallelogram'
+  | 'database'
+  | 'circle';
+
+export interface FlowItem extends BaseBoardItem {
+  type: 'flow';
+  height: number;
+  shape: FlowShape;
+  text: string;
+  color: NodeColor;
+  filled?: boolean;
+}
+
 export type BoardItem =
   | MindMapNodeItem
   | StickyNoteItem
   | TextItem
   | ListItem
   | TableItem
+  | FlowItem
   | ImageItem
   | VideoItem
   | LinkItem;
@@ -179,6 +198,7 @@ export interface Connector {
   label?: string;
   color?: string;
   style?: 'solid' | 'dashed';
+  routing?: 'curve' | 'orthogonal' | 'straight';
 }
 
 export interface Viewport {
@@ -226,6 +246,7 @@ export type ToolType =
   | 'sticky'
   | 'list'
   | 'table'
+  | 'flow'
   | 'text'
   | 'image'
   | 'video'

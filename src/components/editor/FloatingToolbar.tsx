@@ -247,6 +247,35 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           {selectedConnector.style === 'solid' ? '实线' : '虚线'}
         </button>
 
+        <div className="flex items-center gap-0.5 px-1 border-x border-white/15">
+          {(
+            [
+              { key: 'curve', label: '曲线' },
+              { key: 'orthogonal', label: '折线' },
+              { key: 'straight', label: '直线' },
+            ] as const
+          ).map((r) => (
+            <button
+              key={r.key}
+              onClick={() =>
+                onCommitChange(
+                  board.items,
+                  board.connectors.map((c) =>
+                    c.id === selectedConnector.id ? { ...c, routing: r.key } : c
+                  )
+                )
+              }
+              className={`px-1.5 py-1 rounded text-[11px] transition cursor-pointer ${
+                (selectedConnector.routing || 'curve') === r.key
+                  ? 'bg-sky-500 text-white'
+                  : 'hover:bg-white/10 text-slate-300'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+
         <input
           type="text"
           value={selectedConnector.label || ''}
@@ -1648,6 +1677,91 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               + 列
             </button>
           </div>
+        </>
+      )}
+
+      {selectedItem.type === 'flow' && (
+        <>
+          <div className="flex items-center gap-0.5 pr-1.5 border-r border-white/15">
+            {(
+              [
+                { key: 'rounded', label: '圆角' },
+                { key: 'rect', label: '矩形' },
+                { key: 'pill', label: '起止' },
+                { key: 'diamond', label: '判断' },
+                { key: 'parallelogram', label: '输入' },
+                { key: 'database', label: '数据' },
+                { key: 'circle', label: '圆形' },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.key}
+                onClick={() =>
+                  onCommitChange(
+                    board.items.map((i) => {
+                      if (i.id !== selectedItem.id || i.type !== 'flow') return i;
+                      const nextSize =
+                        s.key === 'circle'
+                          ? { width: 88, height: 88 }
+                          : s.key === 'diamond'
+                          ? { width: Math.max(130, i.width), height: Math.max(82, i.height) }
+                          : {};
+                      return { ...i, shape: s.key, ...nextSize };
+                    })
+                  )
+                }
+                className={`px-1.5 py-1 rounded text-[11px] whitespace-nowrap transition cursor-pointer ${
+                  selectedItem.shape === s.key
+                    ? 'bg-sky-500 text-white'
+                    : 'hover:bg-white/10 text-slate-200'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 px-1.5 border-r border-white/15">
+            {(Object.keys(NODE_COLORS) as NodeColor[]).map((c) => (
+              <button
+                key={c}
+                onClick={() =>
+                  onCommitChange(
+                    board.items.map((i) =>
+                      i.id === selectedItem.id && i.type === 'flow' ? { ...i, color: c } : i
+                    )
+                  )
+                }
+                title={NODE_COLORS[c].label}
+                style={{ backgroundColor: NODE_COLORS[c].bg }}
+                className={`w-4 h-4 rounded-full transition cursor-pointer ${
+                  selectedItem.color === c
+                    ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-900 scale-110'
+                    : 'hover:scale-110 opacity-85'
+                }`}
+              />
+            ))}
+          </div>
+
+          <button
+            onClick={() =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'flow'
+                    ? { ...i, filled: !i.filled }
+                    : i
+                )
+              )
+            }
+            title="切换实心/浅色填充"
+            className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
+              selectedItem.filled
+                ? 'bg-sky-500 text-white'
+                : 'hover:bg-white/10 text-slate-200'
+            }`}
+          >
+            {selectedItem.filled ? '实心' : '浅色'}
+          </button>
         </>
       )}
 

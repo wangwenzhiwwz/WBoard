@@ -289,6 +289,45 @@ export const BoardThumbnail: React.FC<BoardThumbnailProps> = ({ board }) => {
           );
         }
 
+        if (item.type === 'flow') {
+          const fill = NODE_COLORS[item.color]?.bg || '#3B82F6';
+          const rx =
+            item.shape === 'pill' || item.shape === 'circle'
+              ? Math.min(h / 2, item.width / 2)
+              : item.shape === 'rect'
+              ? 2
+              : Math.min(8 * scale, 10);
+          if (item.shape === 'diamond') {
+            const cx = item.x + item.width / 2;
+            const cy = item.y + h / 2;
+            const pts = `${cx},${item.y} ${item.x + item.width},${cy} ${cx},${item.y + h} ${item.x},${cy}`;
+            return (
+              <polygon
+                key={item.id}
+                points={pts}
+                fill={fill}
+                fillOpacity={item.filled ? 0.9 : 0.22}
+                stroke={fill}
+                strokeWidth={strokeW}
+              />
+            );
+          }
+          return (
+            <rect
+              key={item.id}
+              x={item.x}
+              y={item.y}
+              width={item.width}
+              height={h}
+              rx={rx}
+              fill={fill}
+              fillOpacity={item.filled ? 0.9 : 0.2}
+              stroke={fill}
+              strokeWidth={strokeW}
+            />
+          );
+        }
+
         if (item.type === 'table') {
           const accent = LIST_CARD_COLORS[item.color || 'purple']?.accent || '#8B5CF6';
           const rx = Math.min(10 * scale, 14);

@@ -1,6 +1,6 @@
 import type { Board, BoardItem, MindMapNodeItem } from '../types/board';
 import { estimateNodeHeight, getHiddenMindMapNodeIds } from './mindmapLayout';
-import { LIST_CARD_COLORS, STICKY_COLORS, resolveNodeTheme } from './theme';
+import { LIST_CARD_COLORS, NODE_COLORS, STICKY_COLORS, resolveNodeTheme } from './theme';
 
 function escapeXml(str: string): string {
   return str
@@ -146,6 +146,39 @@ export function exportBoardAsMarkdown(board: Board): void {
     }
   }
 
+  const flows = visibleItems.filter((i) => i.type === 'flow');
+  if (flows.length > 0) {
+    const flowIds = new Set(flows.map((f) => f.id));
+    lines.push('## 流程图', '', '```mermaid', 'flowchart LR');
+    const safeLabel = (s: string) => (s || '节点').replace(/"/g, "'").replace(/\r?\n/g, ' ');
+    for (const f of flows) {
+      const lbl = safeLabel(f.text);
+      const nodeExpr =
+        f.shape === 'diamond'
+          ? `${f.id}{"${lbl}"}`
+          : f.shape === 'pill'
+          ? `${f.id}(["${lbl}"])`
+          : f.shape === 'circle'
+          ? `${f.id}(("${lbl}"))`
+          : f.shape === 'database'
+          ? `${f.id}[("${lbl}")]`
+          : f.shape === 'parallelogram'
+          ? `${f.id}[/"${lbl}"/]`
+          : f.shape === 'rect'
+          ? `${f.id}["${lbl}"]`
+          : `${f.id}("${lbl}")`;
+      lines.push(`  ${nodeExpr}`);
+    }
+    for (const c of board.connectors) {
+      if (flowIds.has(c.fromId) && flowIds.has(c.toId)) {
+        const edge = c.style === 'dashed' ? '-.->' : '-->';
+        const lbl = c.label ? `|${safeLabel(c.label)}|` : '';
+        lines.push(`  ${c.fromId} ${edge}${lbl} ${c.toId}`);
+      }
+    }
+    lines.push('```', '');
+  }
+
   const texts = visibleItems.filter((i) => i.type === 'text');
   if (texts.length > 0) {
     lines.push('## 文字块', '');
@@ -228,6 +261,50 @@ export function getConnectorEndpoints(
   const y1 = dy >= 0 ? a.y + a.h : a.y;
   const y2 = dy >= 0 ? b.y - 4 : b.y + b.h + 4;
   return { x1: acx, y1, x2: bcx, y2 };
+}
+
+export function buildConnectorPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  routing: 'curve' | 'orthogonal' | 'straight' = 'curve'
+): string {
+  if (routing === 'straight') {
+    return `M ${x1} ${y1} L ${x2} ${y2}`;
+  }
+  const adx = Math.abs(x2 - x1);
+  const ady = Math.abs(y2 - y1);
+  if (routing === 'orthogonal') {
+    if (adx >= ady) {
+      const mx = (x1 + x2) / 2;
+      const sx = x2 >= x1 ? 1 : -1;
+      const sy = y2 >= y1 ? 1 : -1;
+      const r = Math.min(8, adx / 4, ady / 2);
+      if (r < 2) return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+      return `M ${x1} ${y1} L ${mx - sx * r} ${y1} Q ${mx} ${y1} ${mx} ${y1 + sy * r} L ${mx} ${
+        y2 - sy * r
+      } Q ${mx} ${y2} ${mx + sx * r} ${y2} L ${x2} ${y2}`;
+    }
+    const my = (y1 + y2) / 2;
+    const sx = x2 >= x1 ? 1 : -1;
+    const sy = y2 >= y1 ? 1 : -1;
+    const r = Math.min(8, ady / 4, adx / 2);
+    if (r < 2) return `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`;
+    return `M ${x1} ${y1} L ${x1} ${my - sy * r} Q ${x1} ${my} ${x1 + sx * r} ${my} L ${
+      x2 - sx * r
+    } ${my} Q ${x2} ${my} ${x2} ${my + sy * r} L ${x2} ${y2}`;
+  }
+  if (adx >= ady) {
+    const dx = adx * 0.45;
+    return `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
+      x2 - (x2 >= x1 ? dx : -dx)
+    } ${y2}, ${x2} ${y2}`;
+  }
+  const dy = ady * 0.45;
+  return `M ${x1} ${y1} C ${x1} ${y1 + (y2 >= y1 ? dy : -dy)}, ${x2} ${
+    y2 - (y2 >= y1 ? dy : -dy)
+  }, ${x2} ${y2}`;
 }
 
 export function buildBoardSvgString(board: Board): {
@@ -334,10 +411,7 @@ export function buildBoardSvgString(board: Board): {
     const to = itemMap.get(conn.toId);
     if (!from || !to) continue;
     const { x1, y1, x2, y2 } = getConnectorEndpoints(from, to);
-    const dx = Math.abs(x2 - x1) * 0.45;
-    const path = `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
-      x2 - (x2 >= x1 ? dx : -dx)
-    } ${y2}, ${x2} ${y2}`;
+    const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve');
     const col = safeColor(conn.color);
     const markerId = `arr-${col.replace('#', '')}`;
     parts.push(
@@ -508,6 +582,42 @@ export function buildBoardSvgString(board: Board): {
           );
         });
       });
+    } else if (item.type === 'flow') {
+      const theme = NODE_COLORS[item.color] || NODE_COLORS.blue;
+      const fill = item.filled ? theme.bg : '#FFFFFF';
+      const stroke = theme.bg;
+      const textFill = item.filled ? theme.text : '#1E293B';
+      if (item.shape === 'diamond') {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        parts.push(
+          `<polygon points="${cx},${box.y} ${box.x + box.w},${cy} ${cx},${box.y + box.h} ${box.x},${cy}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`
+        );
+      } else if (item.shape === 'parallelogram') {
+        const skew = Math.min(20, box.w * 0.16);
+        parts.push(
+          `<polygon points="${box.x + skew},${box.y} ${box.x + box.w},${box.y} ${
+            box.x + box.w - skew
+          },${box.y + box.h} ${box.x},${box.y + box.h}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`
+        );
+      } else {
+        const rx =
+          item.shape === 'pill' || item.shape === 'circle'
+            ? Math.min(box.w / 2, box.h / 2)
+            : item.shape === 'rect'
+            ? 4
+            : 12;
+        parts.push(
+          `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`
+        );
+      }
+      parts.push(
+        `<text x="${box.x + box.w / 2}" y="${
+          box.y + box.h / 2 + 4
+        }" text-anchor="middle" fill="${textFill}" font-family="sans-serif" font-size="13" font-weight="600">${escapeXml(
+          (item.text || '').slice(0, 28)
+        )}</text>`
+      );
     } else if (item.type === 'text') {
       if (item.hasBg) {
         parts.push(

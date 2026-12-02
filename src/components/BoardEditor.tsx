@@ -37,11 +37,13 @@ import {
   ExternalLink,
   ListTodo,
   Table2,
+  Workflow,
 } from 'lucide-react';
 import type {
   Board,
   BoardItem,
   Connector,
+  FlowItem,
   ListCardColor,
   ListItem,
   MindMapNodeItem,
@@ -89,6 +91,7 @@ import {
   normalizeSiteUrl,
 } from '../utils/media';
 import {
+  buildConnectorPath,
   exportBoardAsJson,
   exportBoardAsMarkdown,
   exportBoardAsPng,
@@ -101,6 +104,8 @@ import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
 import { TableCard } from './editor/TableCard';
+import { FlowNode } from './editor/FlowNode';
+import type { FlowDirection } from './editor/FlowNode';
 import { StickyRichText } from './editor/StickyRichText';
 import { NotionNoteEditor } from './editor/NotionNoteEditor';
 import { FloatingToolbar } from './editor/FloatingToolbar';
@@ -1247,7 +1252,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           : '';
 
       for (const item of copiedItems) {
-        if (item.type === 'sticky' || item.type === 'text') {
+        if (item.type === 'sticky' || item.type === 'text' || item.type === 'flow') {
           if (item.text.trim()) summaryLines.push(item.text.trim());
         } else if (item.type === 'list') {
           if (item.title.trim()) summaryLines.push(item.title.trim());
@@ -1343,6 +1348,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         ? 'lst'
         : t === 'table'
         ? 'tbl'
+        : t === 'flow'
+        ? 'flw'
         : t === 'image'
         ? 'img'
         : t === 'video'
@@ -1557,6 +1564,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         else if (k === 's') setTool('sticky');
         else if (k === 'k') setTool('list');
         else if (k === 'g') setTool('table');
+        else if (k === 'r') setTool('flow');
         else if (k === 't') setTool('text');
         else if (k === 'l') setTool('link');
         else if (k === 'c') setTool('connector');
@@ -2094,6 +2102,26 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       return;
     }
 
+    if (tool === 'flow') {
+      e.preventDefault();
+      const newFlow: FlowItem = {
+        id: generateId('flw'),
+        type: 'flow',
+        x: Math.round(pos.x - 80),
+        y: Math.round(pos.y - 32),
+        width: 160,
+        height: 64,
+        shape: 'rounded',
+        text: '流程节点',
+        color: 'blue',
+        filled: false,
+      };
+      commitChange([...board.items, newFlow]);
+      setSelectedId(newFlow.id);
+      setTool('select');
+      return;
+    }
+
     if (tool === 'text') {
       e.preventDefault();
       const newText: TextItem = {
@@ -2561,10 +2589,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : Math.round(nextW * (9 / 16) + 24);
               return { ...item, width: nextW, height: nextH };
             }
-            const minW = item.type === 'table' ? 240 : 150;
+            const minW = item.type === 'table' ? 240 : item.type === 'flow' ? 80 : 150;
             const nextW = Math.max(minW, Math.round((d.origW || 200) + dx));
             if ('height' in item && typeof item.height === 'number') {
-              const nextH = Math.max(110, Math.round((d.origH || 150) + dy));
+              const minH = item.type === 'flow' ? 44 : 110;
+              const nextH = Math.max(minH, Math.round((d.origH || 150) + dy));
               return { ...item, width: nextW, height: nextH };
             }
             return { ...item, width: nextW };
@@ -3485,6 +3514,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             { id: 'sticky', icon: StickyNote, label: '彩色便签 (S)' },
             { id: 'list', icon: ListTodo, label: '列表清单 (K)' },
             { id: 'table', icon: Table2, label: '表格 (G)' },
+            { id: 'flow', icon: Workflow, label: '流程图 (R)' },
             { id: 'text', icon: Type, label: '快速文字 (T / 双击画布)' },
             { id: 'image', icon: ImageIcon, label: '插入图片 (支持拖入/粘贴)' },
             { id: 'video', icon: Video, label: '插入视频 / YouTube' },
@@ -3526,6 +3556,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           {tool === 'sticky' && '点击画布任意位置贴上一张便签'}
           {tool === 'list' && '点击画布任意位置创建列表清单'}
           {tool === 'table' && '点击画布任意位置创建表格'}
+          {tool === 'flow' && '点击画布任意位置创建流程图节点'}
           {tool === 'text' && '点击画布任意位置快速输入文字'}
           {tool === 'hand' && '按住拖拽以平移画布'}
           {tool === 'connector' &&
@@ -3597,6 +3628,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             tool === 'sticky' ||
             tool === 'list' ||
             tool === 'table' ||
+            tool === 'flow' ||
             tool === 'text' ||
             (tool === 'connector' && connectorSourceId)
           ) {
@@ -3777,10 +3809,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               if (hiddenNodeIds.has(from.id) || hiddenNodeIds.has(to.id)) return null;
 
               const { x1, y1, x2, y2 } = getConnectorEndpoints(from, to);
-              const dx = Math.abs(x2 - x1) * 0.45;
-              const path = `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
-                x2 - (x2 >= x1 ? dx : -dx)
-              } ${y2}, ${x2} ${y2}`;
+              const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve');
               const isSelected = selectedConnectorId === conn.id;
               const strokeCol = isSelected ? '#E11D48' : conn.color || '#8B5CF6';
               const markerId = `arrow-${strokeCol.replace('#', '')}`;
@@ -4976,6 +5005,89 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               );
             }
 
+            // 9. FLOWCHART NODE
+            if (item.type === 'flow') {
+              const handleQuickAddFlow = (dir: FlowDirection) => {
+                const nextX =
+                  dir === 'right'
+                    ? item.x + item.width + 64
+                    : dir === 'left'
+                    ? item.x - item.width - 64
+                    : item.x;
+                const nextY =
+                  dir === 'bottom'
+                    ? item.y + item.height + 56
+                    : dir === 'top'
+                    ? item.y - item.height - 56
+                    : item.y;
+                const nextNode: FlowItem = {
+                  id: generateId('flw'),
+                  type: 'flow',
+                  x: Math.round(nextX),
+                  y: Math.round(nextY),
+                  width: 160,
+                  height: 64,
+                  shape: item.shape === 'pill' ? 'rounded' : item.shape,
+                  text: '下一步',
+                  color: item.color,
+                  filled: item.filled,
+                };
+                const nextConn: Connector = {
+                  id: generateId('conn'),
+                  fromId: item.id,
+                  toId: nextNode.id,
+                  color: '#8B5CF6',
+                  style: 'solid',
+                  routing: 'orthogonal',
+                };
+                commitChange([...board.items, nextNode], [...board.connectors, nextConn]);
+                setSelectedId(nextNode.id);
+              };
+
+              return (
+                <FlowNode
+                  key={item.id}
+                  item={item}
+                  isSelected={isSelected}
+                  isEditing={isEditing}
+                  isConnSource={isConnSource}
+                  isDark={isDark}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    editStartedAtRef.current = Date.now();
+                    setEditingId(item.id);
+                    setSelectedId(item.id);
+                  }}
+                  onResizePointerDown={(e) => {
+                    preDragSnapshotRef.current = {
+                      items: board.items,
+                      connectors: board.connectors,
+                    };
+                    dragRef.current = {
+                      kind: 'resize',
+                      itemId: item.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: item.x,
+                      origY: item.y,
+                      origW: item.width,
+                      origH: item.height,
+                    };
+                  }}
+                  onQuickAdd={handleQuickAddFlow}
+                  onUpdateText={(text, commit) => {
+                    const nextItems = board.items.map((i) =>
+                      i.id === item.id && i.type === 'flow' ? { ...i, text } : i
+                    );
+                    if (commit) commitChange(nextItems);
+                    else onUpdateBoard({ ...board, items: nextItems });
+                  }}
+                  onStopEdit={() => setEditingId(null)}
+                />
+              );
+            }
+
             // 8. TABLE CARD
             if (item.type === 'table') {
               return (
@@ -5167,6 +5279,20 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 <div className="px-2.5 py-2 border-r border-slate-200 h-8" />
                 <div className="px-2.5 py-2 h-8" />
               </div>
+            </div>
+          )}
+
+          {hoverCanvasPos && tool === 'flow' && (
+            <div
+              style={{
+                left: Math.round(hoverCanvasPos.x - 80),
+                top: Math.round(hoverCanvasPos.y - 32),
+                width: 160,
+                height: 64,
+              }}
+              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-blue-500 bg-white/85 shadow-sm flex items-center justify-center opacity-80"
+            >
+              <span className="text-xs font-semibold text-slate-600">流程节点</span>
             </div>
           )}
 
