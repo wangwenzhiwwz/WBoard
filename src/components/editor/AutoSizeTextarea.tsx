@@ -9,6 +9,7 @@ interface AutoSizeTextareaProps {
   onChange: (val: string) => void;
   onBlur: () => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
 }
 
 export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
@@ -20,6 +21,7 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
   onChange,
   onBlur,
   onKeyDown,
+  onPaste,
 }) => {
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const didInitRef = useRef(false);
@@ -137,6 +139,7 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
       }}
       onBlur={onBlur}
       onKeyDown={handleKeyDown}
+      onPaste={onPaste}
       style={style}
       className={`block w-full resize-none overflow-hidden bg-transparent p-0 m-0 border-0 focus:outline-none ${className}`}
     />

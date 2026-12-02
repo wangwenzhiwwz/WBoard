@@ -531,6 +531,63 @@ function hasMarkdownSyntax(text: string): boolean {
   );
 }
 
+const MINDMAP_LINK_RE = /(\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+))/g;
+
+function renderMindMapRichText(text: string, isDarkBg: boolean): React.ReactNode {
+  if (!text) return '空白节点';
+  const linkClass = isDarkBg
+    ? 'underline underline-offset-2 text-sky-200 hover:text-white cursor-pointer'
+    : 'underline underline-offset-2 text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 cursor-pointer';
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  MINDMAP_LINK_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  let idx = 0;
+  while ((m = MINDMAP_LINK_RE.exec(text)) !== null) {
+    if (m.index > last) {
+      nodes.push(<React.Fragment key={`t-${idx++}`}>{text.slice(last, m.index)}</React.Fragment>);
+    }
+    if (m[2] !== undefined && m[3] !== undefined) {
+      nodes.push(
+        <a
+          key={`a-${idx++}`}
+          href={m[3]}
+          target="_blank"
+          rel="noreferrer noopener"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          title={m[3]}
+          className={linkClass}
+        >
+          {m[2]}
+        </a>
+      );
+    } else if (m[4] !== undefined) {
+      const href = normalizeSiteUrl(m[4]) || m[4];
+      nodes.push(
+        <a
+          key={`u-${idx++}`}
+          href={href}
+          target="_blank"
+          rel="noreferrer noopener"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          title={href}
+          className={linkClass}
+        >
+          {m[4]}
+        </a>
+      );
+    }
+    last = MINDMAP_LINK_RE.lastIndex;
+  }
+  if (last === 0) return text;
+  if (last < text.length) {
+    nodes.push(<React.Fragment key={`t-${idx++}`}>{text.slice(last)}</React.Fragment>);
+  }
+  return nodes;
+}
+
 /**
  * `autoLayoutMindMap` re-derives every node width from its text. During a pure
  * reorder that makes nodes visibly resize for no reason, so restore the widths
@@ -711,11 +768,63 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         setRedoStack([]);
       }
       if (applyMindMapLayout || item?.type === 'mindmap') {
-        const syncedItems = cur.items.map((it) =>
-          it.id === id && it.type === 'mindmap'
-            ? { ...it, width: estimateNodeWidth(it) }
-            : it
-        );
+        const syncedItems = cur.items.map((it) => {
+          if (it.id !== id || it.type !== 'mindmap') return it;
+          const trimmed = it.text.trim();
+          let updated: MindMapNodeItem = it;
+          const ytId = extractYouTubeId(trimmed);
+          if (ytId) {
+            const already = (it.media || []).some((m) => m.url === trimmed);
+            updated = {
+              ...it,
+              text: 'YouTube 视频',
+              media: already
+                ? it.media
+                : [
+                    ...(it.media || []),
+                    {
+                      id: generateId('med'),
+                      kind: 'video',
+                      url: trimmed,
+                      youtubeId: ytId,
+                      title: 'YouTube 视频',
+                    },
+                  ],
+            };
+          } else if (isDirectVideoUrl(trimmed)) {
+            const already = (it.media || []).some((m) => m.url === trimmed);
+            updated = {
+              ...it,
+              text: '视频',
+              media: already
+                ? it.media
+                : [
+                    ...(it.media || []),
+                    { id: generateId('med'), kind: 'video', url: trimmed, youtubeId: null, title: '视频' },
+                  ],
+            };
+          } else if (isImageUrl(trimmed)) {
+            const already = (it.media || []).some((m) => m.url === trimmed);
+            updated = {
+              ...it,
+              text: '图片',
+              media: already
+                ? it.media
+                : [...(it.media || []), { id: generateId('med'), kind: 'image', url: trimmed }],
+            };
+          } else {
+            const mdMatch = trimmed.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+            if (mdMatch) {
+              updated = { ...it, text: mdMatch[1].trim(), link: mdMatch[2].trim() };
+            } else {
+              const siteUrl = normalizeSiteUrl(trimmed);
+              if (siteUrl) {
+                updated = { ...it, link: siteUrl };
+              }
+            }
+          }
+          return { ...updated, width: estimateNodeWidth(updated) };
+        });
         onUpdateBoard({
           ...cur,
           items: autoLayoutMindMap(syncedItems),
@@ -1752,12 +1861,36 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       const items = e.clipboardData?.items;
       if (!items) return;
 
+      const curBoardForPaste = boardRef.current;
+      const selectedMindForPaste =
+        selectedIds.length === 1
+          ? curBoardForPaste.items.find(
+              (i): i is MindMapNodeItem => i.id === selectedIds[0] && i.type === 'mindmap'
+            )
+          : undefined;
+
       for (const clipItem of Array.from(items)) {
         if (clipItem.type.startsWith('image/')) {
           const file = clipItem.getAsFile();
           if (file) {
             try {
               const { dataUrl, width, height } = await compressImageFile(file);
+              if (selectedMindForPaste) {
+                const next = boardRef.current.items.map((i) =>
+                  i.id === selectedMindForPaste.id && i.type === 'mindmap'
+                    ? {
+                        ...i,
+                        media: [
+                          ...(i.media || []),
+                          { id: generateId('med'), kind: 'image' as const, url: dataUrl, title: '粘贴的图片' },
+                        ],
+                      }
+                    : i
+                );
+                commitChange(autoLayoutMindMap(next));
+                onNotify?.('已粘贴图片到思维导图节点', 'success');
+                return;
+              }
               const targetW = 420;
               const aspect = width > 0 ? height / width : 0.7;
               const targetH = Math.max(160, Math.min(540, Math.round(targetW * aspect)));
@@ -1797,6 +1930,28 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
       const ytId = extractYouTubeId(text);
       if (ytId) {
+        if (selectedMindForPaste) {
+          const next = boardRef.current.items.map((i) =>
+            i.id === selectedMindForPaste.id && i.type === 'mindmap'
+              ? {
+                  ...i,
+                  media: [
+                    ...(i.media || []),
+                    {
+                      id: generateId('med'),
+                      kind: 'video' as const,
+                      url: text,
+                      youtubeId: ytId,
+                      title: 'YouTube 视频',
+                    },
+                  ],
+                }
+              : i
+          );
+          commitChange(autoLayoutMindMap(next));
+          onNotify?.('已识别并添加 YouTube 视频到节点', 'success');
+          return;
+        }
         const center = getCanvasCenter();
         const vidItem: BoardItem = {
           id: generateId('vid'),
@@ -1815,6 +1970,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       }
 
       if (isImageUrl(text)) {
+        if (selectedMindForPaste) {
+          const next = boardRef.current.items.map((i) =>
+            i.id === selectedMindForPaste.id && i.type === 'mindmap'
+              ? {
+                  ...i,
+                  media: [...(i.media || []), { id: generateId('med'), kind: 'image' as const, url: text }],
+                }
+              : i
+          );
+          commitChange(autoLayoutMindMap(next));
+          onNotify?.('已识别并添加图片到节点', 'success');
+          return;
+        }
         const center = getCanvasCenter();
         const imgItem: BoardItem = {
           id: generateId('img'),
@@ -1831,6 +1999,22 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       }
 
       if (isDirectVideoUrl(text)) {
+        if (selectedMindForPaste) {
+          const next = boardRef.current.items.map((i) =>
+            i.id === selectedMindForPaste.id && i.type === 'mindmap'
+              ? {
+                  ...i,
+                  media: [
+                    ...(i.media || []),
+                    { id: generateId('med'), kind: 'video' as const, url: text, youtubeId: null, title: '视频' },
+                  ],
+                }
+              : i
+          );
+          commitChange(autoLayoutMindMap(next));
+          onNotify?.('已识别并添加视频到节点', 'success');
+          return;
+        }
         const center = getCanvasCenter();
         const vidItem: BoardItem = {
           id: generateId('vid'),
@@ -1849,9 +2033,26 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       }
 
       // A plain web address (not a YouTube / image / direct-video URL) becomes
-      // a clickable bookmark card that opens in a new tab.
+      // a clickable bookmark card, or attaches as a clickable link on a selected mindmap node.
       const siteUrl = normalizeSiteUrl(text);
       if (siteUrl) {
+        if (selectedMindForPaste) {
+          const isDefaultLabel = ['中心主题', '分支主题', '新分支节点', '空白节点', ''].includes(
+            selectedMindForPaste.text.trim()
+          );
+          const next = boardRef.current.items.map((i) =>
+            i.id === selectedMindForPaste.id && i.type === 'mindmap'
+              ? {
+                  ...i,
+                  link: siteUrl,
+                  text: isDefaultLabel ? getSiteHostname(siteUrl) : i.text,
+                }
+              : i
+          );
+          commitChange(autoLayoutMindMap(next));
+          onNotify?.('已为思维导图节点添加网站链接', 'success');
+          return;
+        }
         const center = getCanvasCenter();
         const linkItem: BoardItem = {
           id: generateId('link'),
@@ -3988,6 +4189,43 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             ),
                           });
                         }}
+                        onPaste={async (e) => {
+                          const clipItems = e.clipboardData?.items;
+                          if (clipItems) {
+                            for (const clipItem of Array.from(clipItems)) {
+                              if (clipItem.type.startsWith('image/')) {
+                                const file = clipItem.getAsFile();
+                                if (file) {
+                                  e.preventDefault();
+                                  try {
+                                    const { dataUrl } = await compressImageFile(file);
+                                    const next = boardRef.current.items.map((i) =>
+                                      i.id === item.id && i.type === 'mindmap'
+                                        ? {
+                                            ...i,
+                                            media: [
+                                              ...(i.media || []),
+                                              {
+                                                id: generateId('med'),
+                                                kind: 'image' as const,
+                                                url: dataUrl,
+                                                title: '粘贴的图片',
+                                              },
+                                            ],
+                                          }
+                                        : i
+                                    );
+                                    commitChange(autoLayoutMindMap(next));
+                                    onNotify?.('已粘贴图片到思维导图节点', 'success');
+                                  } catch {
+                                    onNotify?.('图片读取失败，请重试', 'error');
+                                  }
+                                  return;
+                                }
+                              }
+                            }
+                          }
+                        }}
                         onBlur={() => finishEditing(item.id, true)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && !e.shiftKey) {
@@ -4022,19 +4260,27 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         }`}
                       >
                         {item.emoji && <span className="mr-1">{item.emoji}</span>}
-                        {item.text || '空白节点'}
-                        {item.link && (
+                        {item.link ? (
                           <a
-                            href={item.link}
+                            href={normalizeSiteUrl(item.link) || item.link}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noreferrer noopener"
                             onClick={(e) => e.stopPropagation()}
                             onPointerDown={(e) => e.stopPropagation()}
                             title={item.link}
-                            className="ml-1.5 inline-block align-middle text-sky-500 hover:text-sky-700 cursor-pointer"
+                            className={`underline underline-offset-2 cursor-pointer ${
+                              isRoot || Boolean(item.bgColor)
+                                ? 'text-sky-200 hover:text-white'
+                                : 'text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300'
+                            }`}
                           >
-                            <ExternalLink className="w-3 h-3 inline" />
+                            {item.text || getSiteHostname(item.link)}
                           </a>
+                        ) : (
+                          renderMindMapRichText(
+                            item.text || '空白节点',
+                            isRoot || Boolean(item.bgColor)
+                          )
                         )}
                       </div>
                     )}

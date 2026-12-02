@@ -1,6 +1,12 @@
 import type { MindMapNodeItem, NodeColor } from '../types/board';
 import { estimateNodeWidth } from './mindmapLayout';
-import { generateId } from './media';
+import {
+  extractYouTubeId,
+  generateId,
+  isDirectVideoUrl,
+  isImageUrl,
+  normalizeSiteUrl,
+} from './media';
 
 export interface ParsedOutlineItem {
   text: string;
@@ -280,6 +286,37 @@ export function buildMindMapNodesFromOutline(
         : parentEntry.direction || 'right'
       : undefined;
 
+    let nodeText = entry.text.trim();
+    let nodeLink: string | undefined;
+    let nodeMedia: MindMapNodeItem['media'];
+
+    const mdLinkMatch = nodeText.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+    if (mdLinkMatch) {
+      nodeText = mdLinkMatch[1].trim();
+      nodeLink = mdLinkMatch[2].trim();
+    } else {
+      const ytId = extractYouTubeId(nodeText);
+      if (ytId) {
+        nodeMedia = [
+          { id: generateId('med'), kind: 'video', url: nodeText, youtubeId: ytId, title: 'YouTube 视频' },
+        ];
+        nodeText = 'YouTube 视频';
+      } else if (isDirectVideoUrl(nodeText)) {
+        nodeMedia = [
+          { id: generateId('med'), kind: 'video', url: nodeText, youtubeId: null, title: '视频' },
+        ];
+        nodeText = '视频';
+      } else if (isImageUrl(nodeText)) {
+        nodeMedia = [{ id: generateId('med'), kind: 'image', url: nodeText }];
+        nodeText = '图片';
+      } else {
+        const siteUrl = normalizeSiteUrl(nodeText);
+        if (siteUrl) {
+          nodeLink = siteUrl;
+        }
+      }
+    }
+
     const draft: MindMapNodeItem = {
       id: generateId('mm'),
       type: 'mindmap',
@@ -288,9 +325,11 @@ export function buildMindMapNodesFromOutline(
       // Space independent top-level trees far enough apart so autoLayoutMindMap doesn't overlap them
       y: Math.round(originY + (isRoot ? topIds.length * 240 : nodes.length * 36)),
       width: 120,
-      text: entry.text,
+      text: nodeText,
       color,
       ...(direction ? { direction } : {}),
+      ...(nodeLink ? { link: nodeLink } : {}),
+      ...(nodeMedia ? { media: nodeMedia } : {}),
     };
     draft.width = estimateNodeWidth(draft);
 
