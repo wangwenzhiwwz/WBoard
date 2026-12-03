@@ -90,8 +90,13 @@ export const TableCard: React.FC<TableCardProps> = ({
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null);
   const [resizingColIdx, setResizingColIdx] = useState<number | null>(null);
   const [hoverColDivider, setHoverColDivider] = useState<number | null>(null);
+  const [rowDrag, setRowDrag] = useState<{ from: number; target: number } | null>(null);
+  const [colDrag, setColDrag] = useState<{ from: number; target: number } | null>(null);
 
   const cellRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  const headerCellRefs = useRef<(HTMLTableCellElement | null)[]>([]);
+  const suppressNextMenuClickRef = useRef(false);
   const dirtyRef = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRef = useRef(item);
@@ -286,6 +291,115 @@ export const TableCard: React.FC<TableCardProps> = ({
         },
         true
       );
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const handleRowDragStart = (e: React.PointerEvent, rIdx: number) => {
+    e.stopPropagation();
+    if (e.button !== 0 || item.rows.length <= 1) return;
+    const startY = e.clientY;
+    let dragging = false;
+    let latestTarget = rIdx;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientY - startY) < 4) return;
+        dragging = true;
+        setActiveMenu(null);
+        suppressNextMenuClickRef.current = true;
+      }
+      const rowsLen = itemRef.current.rows.length;
+      let target = rowsLen;
+      for (let i = 0; i < rowsLen; i++) {
+        const rect = rowRefs.current[i]?.getBoundingClientRect();
+        if (rect && ev.clientY < rect.top + rect.height / 2) {
+          target = i;
+          break;
+        }
+      }
+      latestTarget = target;
+      setRowDrag({ from: rIdx, target });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setRowDrag(null);
+      if (!dragging) return;
+      const rows = [...itemRef.current.rows];
+      const [moved] = rows.splice(rIdx, 1);
+      const insertIdx = latestTarget > rIdx ? latestTarget - 1 : latestTarget;
+      if (insertIdx !== rIdx && moved) {
+        rows.splice(insertIdx, 0, moved);
+        onUpdateItem({ ...itemRef.current, rows }, true);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const handleColDragStart = (e: React.PointerEvent, cIdx: number) => {
+    e.stopPropagation();
+    if (e.button !== 0 || colCount <= 1) return;
+    const startX = e.clientX;
+    let dragging = false;
+    let latestTarget = cIdx;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientX - startX) < 4) return;
+        dragging = true;
+        setActiveMenu(null);
+        suppressNextMenuClickRef.current = true;
+      }
+      const cols = Math.max(1, itemRef.current.rows[0]?.length || 1);
+      let target = cols;
+      for (let i = 0; i < cols; i++) {
+        const rect = headerCellRefs.current[i]?.getBoundingClientRect();
+        if (rect && ev.clientX < rect.left + rect.width / 2) {
+          target = i;
+          break;
+        }
+      }
+      latestTarget = target;
+      setColDrag({ from: cIdx, target });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setColDrag(null);
+      if (!dragging) return;
+      const insertIdx = latestTarget > cIdx ? latestTarget - 1 : latestTarget;
+      if (insertIdx !== cIdx) {
+        const nextRows = itemRef.current.rows.map((row) => {
+          const next = [...row];
+          const [cell] = next.splice(cIdx, 1);
+          next.splice(insertIdx, 0, cell ?? '');
+          return next;
+        });
+        const nextColWidths =
+          itemRef.current.colWidths && itemRef.current.colWidths.length === colCount
+            ? (() => {
+                const cw = [...itemRef.current.colWidths];
+                const [w] = cw.splice(cIdx, 1);
+                cw.splice(insertIdx, 0, w);
+                return cw;
+              })()
+            : undefined;
+        onUpdateItem(
+          {
+            ...itemRef.current,
+            rows: nextRows,
+            ...(nextColWidths ? { colWidths: nextColWidths } : {}),
+          },
+          true
+        );
+      }
     };
 
     window.addEventListener('pointermove', onMove);
@@ -503,7 +617,12 @@ export const TableCard: React.FC<TableCardProps> = ({
               return (
                 <tr
                   key={rIdx}
+                  ref={(el) => {
+                    rowRefs.current[rIdx] = el;
+                  }}
                   className={`group/row relative transition-colors ${
+                    rowDrag?.from === rIdx ? 'opacity-45' : ''
+                  } ${
                     isHeaderRow
                       ? isDark
                         ? 'bg-white/[0.055] font-medium text-[#f1f1ef]'
@@ -525,10 +644,36 @@ export const TableCard: React.FC<TableCardProps> = ({
                     const isLastRow = rIdx === item.rows.length - 1;
                     const isLastCol = cIdx === colCount - 1;
 
+                    const dropShadows: string[] = [];
+                    if (rowDrag) {
+                      if (rowDrag.target === rIdx) {
+                        dropShadows.push('inset 0 2px 0 0 #2383e2');
+                      } else if (rowDrag.target === item.rows.length && isLastRow) {
+                        dropShadows.push('inset 0 -2px 0 0 #2383e2');
+                      }
+                    }
+                    if (colDrag) {
+                      if (colDrag.target === cIdx) {
+                        dropShadows.push('inset 2px 0 0 0 #2383e2');
+                      } else if (colDrag.target === colCount && isLastCol) {
+                        dropShadows.push('inset -2px 0 0 0 #2383e2');
+                      }
+                    }
+
                     return (
                       <td
                         key={cIdx}
+                        ref={
+                          isFirstRow
+                            ? (el) => {
+                                headerCellRefs.current[cIdx] = el;
+                              }
+                            : undefined
+                        }
+                        style={dropShadows.length > 0 ? { boxShadow: dropShadows.join(', ') } : undefined}
                         className={`group/cell relative align-top border-b border-r ${borderColorClass} ${
+                          colDrag?.from === cIdx ? 'opacity-45' : ''
+                        } ${
                           isLastRow ? 'border-b-0' : ''
                         } ${isLastCol ? 'border-r-0' : ''} p-0 ${
                           isFirstRow && isFirstCol && !item.title ? 'rounded-tl-[7px]' : ''
@@ -579,17 +724,21 @@ export const TableCard: React.FC<TableCardProps> = ({
                         {isFirstCol && (
                           <button
                             type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => handleRowDragStart(e, rIdx)}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (suppressNextMenuClickRef.current) {
+                                suppressNextMenuClickRef.current = false;
+                                return;
+                              }
                               setActiveMenu((prev) =>
                                 prev?.kind === 'row' && prev.index === rIdx
                                   ? null
                                   : { kind: 'row', index: rIdx }
                               );
                             }}
-                            title="行操作"
-                            className={`absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-3 h-5 rounded-sm flex items-center justify-center transition-opacity cursor-pointer ${
+                            title="拖拽排序或点击打开行菜单"
+                            className={`absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-3 h-5 rounded-sm flex items-center justify-center transition-opacity cursor-grab active:cursor-grabbing ${
                               activeMenu?.kind === 'row' && activeMenu.index === rIdx
                                 ? 'opacity-100'
                                 : 'opacity-0 group-hover/row:opacity-100'
@@ -655,17 +804,21 @@ export const TableCard: React.FC<TableCardProps> = ({
                         {isFirstRow && (
                           <button
                             type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => handleColDragStart(e, cIdx)}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (suppressNextMenuClickRef.current) {
+                                suppressNextMenuClickRef.current = false;
+                                return;
+                              }
                               setActiveMenu((prev) =>
                                 prev?.kind === 'col' && prev.index === cIdx
                                   ? null
                                   : { kind: 'col', index: cIdx }
                               );
                             }}
-                            title="列操作"
-                            className={`absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 h-3 w-5 rounded-sm flex items-center justify-center transition-opacity cursor-pointer ${
+                            title="拖拽排序或点击打开列菜单"
+                            className={`absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 h-3 w-5 rounded-sm flex items-center justify-center transition-opacity cursor-grab active:cursor-grabbing ${
                               activeMenu?.kind === 'col' && activeMenu.index === cIdx
                                 ? 'opacity-100'
                                 : 'opacity-0 group-hover/cell:opacity-100'
