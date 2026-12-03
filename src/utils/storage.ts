@@ -2,9 +2,19 @@ import type { Board, BoardTemplate, MindMapNodeItem } from '../types/board';
 import { SEED_BOARDS } from '../data/seedBoards';
 import { sanitizeBoardList, sanitizeTemplateList } from './boardSchema';
 import { estimateNodeWidth } from './mindmapLayout';
+import { idbGet, idbSet, isIndexedDbAvailable } from './idbStorage';
 
 const STORAGE_KEY = 'wboard_boards_v1';
 const TEMPLATES_KEY = 'wboard_templates_v1';
+const IDB_PRIMARY_KEY = 'wboard_idb_primary_v1';
+
+export function isIdbPrimaryMode(): boolean {
+  try {
+    return localStorage.getItem(IDB_PRIMARY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Never let a fallback overwrite the only copy of a user's data. When the stored
@@ -116,13 +126,46 @@ export function loadTemplates(): BoardTemplate[] {
 }
 
 export function saveTemplates(templates: BoardTemplate[]): SaveResult {
+  void idbSet(TEMPLATES_KEY, templates);
   try {
     localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
     return { ok: true };
   } catch (err) {
+    if (isIndexedDbAvailable()) {
+      try {
+        localStorage.removeItem(TEMPLATES_KEY);
+      } catch {
+        // ignore
+      }
+      return { ok: true };
+    }
     console.error('Failed to save templates:', err);
     return describeSaveError(err);
   }
+}
+
+export async function saveTemplatesAsync(templates: BoardTemplate[]): Promise<SaveResult> {
+  const idbOk = await idbSet(TEMPLATES_KEY, templates);
+  try {
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
+    return { ok: true };
+  } catch (err) {
+    if (idbOk) {
+      try {
+        localStorage.removeItem(TEMPLATES_KEY);
+      } catch {
+        // ignore
+      }
+      return { ok: true };
+    }
+    return describeSaveError(err);
+  }
+}
+
+export async function loadTemplatesFromIdb(): Promise<BoardTemplate[] | null> {
+  const raw = await idbGet<unknown>(TEMPLATES_KEY);
+  if (!Array.isArray(raw)) return null;
+  return sanitizeTemplateList(raw);
 }
 
 export function createBlankTemplate(title: string, description = ''): BoardTemplate {
@@ -204,13 +247,59 @@ export function loadBoards(): Board[] {
 }
 
 export function saveBoards(boards: Board[]): SaveResult {
+  void idbSet(STORAGE_KEY, boards);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(boards));
+    try {
+      localStorage.removeItem(IDB_PRIMARY_KEY);
+    } catch {
+      // ignore
+    }
     return { ok: true };
   } catch (err) {
+    if (isIndexedDbAvailable()) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.setItem(IDB_PRIMARY_KEY, '1');
+      } catch {
+        // ignore
+      }
+      return { ok: true };
+    }
     console.error('Failed to save boards to localStorage:', err);
     return describeSaveError(err);
   }
+}
+
+export async function saveBoardsAsync(boards: Board[]): Promise<SaveResult> {
+  const idbOk = await idbSet(STORAGE_KEY, boards);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(boards));
+    try {
+      localStorage.removeItem(IDB_PRIMARY_KEY);
+    } catch {
+      // ignore
+    }
+    return { ok: true };
+  } catch (err) {
+    if (idbOk) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.setItem(IDB_PRIMARY_KEY, '1');
+      } catch {
+        // ignore
+      }
+      return { ok: true };
+    }
+    console.error('Failed to save boards:', err);
+    return describeSaveError(err);
+  }
+}
+
+export async function loadBoardsFromIdb(): Promise<Board[] | null> {
+  const raw = await idbGet<unknown>(STORAGE_KEY);
+  if (!Array.isArray(raw)) return null;
+  return sanitizeBoardList(raw);
 }
 
 export function getStorageUsageBytes(): number {

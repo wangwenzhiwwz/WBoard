@@ -5,10 +5,15 @@ import {
   createBlankTemplate,
   createBoardFromTemplate,
   getCorruptBackupKeys,
+  isIdbPrimaryMode,
   loadBoards,
+  loadBoardsFromIdb,
   loadTemplates,
+  loadTemplatesFromIdb,
   saveBoards,
+  saveBoardsAsync,
   saveTemplates,
+  saveTemplatesAsync,
 } from './utils/storage';
 import type { SaveResult } from './utils/storage';
 import { normalizeBoard, normalizeTemplate } from './utils/boardSchema';
@@ -113,6 +118,43 @@ export function App() {
   );
   const [boards, setBoards] = useState<Board[]>(initialData.boards);
   const [templates, setTemplates] = useState<BoardTemplate[]>(initialData.templates);
+  const idbReadyRef = useRef(!isIdbPrimaryMode());
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [idbBoards, idbTemplates] = await Promise.all([
+          loadBoardsFromIdb(),
+          loadTemplatesFromIdb(),
+        ]);
+        if (cancelled) return;
+        const primary = isIdbPrimaryMode();
+        if (idbBoards && idbBoards.length > 0) {
+          const localMax = boardsRef.current.reduce((m, b) => Math.max(m, b.updatedAt || 0), 0);
+          const idbMax = idbBoards.reduce((m, b) => Math.max(m, b.updatedAt || 0), 0);
+          if (primary || idbMax > localMax || idbBoards.length > boardsRef.current.length) {
+            const cleaned = purgeLegacyBuiltIns(dedupeLegacyCloudCopies(idbBoards), idbTemplates || templatesRef.current);
+            boardsRef.current = cleaned.boards;
+            setBoards(cleaned.boards);
+          }
+        }
+        if (idbTemplates && idbTemplates.length > 0) {
+          const localTplMax = templatesRef.current.reduce((m, t) => Math.max(m, t.updatedAt || 0), 0);
+          const idbTplMax = idbTemplates.reduce((m, t) => Math.max(m, t.updatedAt || 0), 0);
+          if (primary || idbTplMax > localTplMax || idbTemplates.length > templatesRef.current.length) {
+            templatesRef.current = idbTemplates;
+            setTemplates(idbTemplates);
+          }
+        }
+      } finally {
+        idbReadyRef.current = true;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const initialRoute = parseRouteFromHash();
   const [activeBoardId, setActiveBoardId] = useState<string | null>(initialRoute.boardId);
@@ -662,16 +704,18 @@ export function App() {
   // Debounced persistence so 60fps pan/drag/typing never blocks the main thread
   useEffect(() => {
     boardsRef.current = boards;
+    if (!idbReadyRef.current) return;
     const timer = window.setTimeout(() => {
-      reportSave(saveBoards(boards), '画板保存');
+      void saveBoardsAsync(boards).then((res) => reportSave(res, '画板保存'));
     }, 320);
     return () => window.clearTimeout(timer);
   }, [boards, reportSave]);
 
   useEffect(() => {
     templatesRef.current = templates;
+    if (!idbReadyRef.current) return;
     const timer = window.setTimeout(() => {
-      reportSave(saveTemplates(templates), '模板保存');
+      void saveTemplatesAsync(templates).then((res) => reportSave(res, '模板保存'));
     }, 320);
     return () => window.clearTimeout(timer);
   }, [templates, reportSave]);

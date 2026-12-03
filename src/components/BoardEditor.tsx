@@ -111,6 +111,7 @@ import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
 import { TableCard, computeAdaptiveTableWidth } from './editor/TableCard';
 import { CodeBlockCard } from './editor/CodeBlockCard';
+import { MobileBoardWaterfall } from './editor/MobileBoardWaterfall';
 import { FlowNode } from './editor/FlowNode';
 import type { FlowDirection } from './editor/FlowNode';
 import { ImageCropOverlay } from './editor/ImageCropOverlay';
@@ -629,7 +630,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 }) => {
   const isDark = useIsDark(themeMode);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [containerSize, setContainerSize] = useState({ width: 1280, height: 800 });
+  const [containerSize, setContainerSize] = useState(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 800 }
+  );
+  const isMobile = containerSize.width > 0 && containerSize.width < 768;
+  const [mobileViewMode, setMobileViewMode] = useState<'waterfall' | 'canvas'>('waterfall');
+  const showMobileWaterfall = isMobile && mobileViewMode === 'waterfall';
 
   const [tool, setTool] = useState<ToolType>('select');
   const [spacePressed, setSpacePressed] = useState(false);
@@ -3447,7 +3455,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     : 'cursor-crosshair';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden select-none">
+    <div ref={containerRef} className="relative h-screen w-screen overflow-hidden select-none">
       {/* Top Floating Header */}
       <header className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         {/* Left: Back + Brand + Title */}
@@ -3505,7 +3513,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 titleEditCancelledRef.current = false;
                 setEditingTitle(true);
               }}
-              className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 max-w-[200px] truncate cursor-pointer"
+              className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 max-w-[130px] sm:max-w-[200px] truncate cursor-pointer"
             >
               {board.title}
             </button>
@@ -3753,6 +3761,32 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           </div>
 
           <div className="relative">
+            {isMobile && (
+              <div className="inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileViewMode('waterfall')}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+                    mobileViewMode === 'waterfall'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  瀑布流
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileViewMode('canvas')}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+                    mobileViewMode === 'canvas'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  画布
+                </button>
+              </div>
+            )}
             <button
               onClick={() => {
                 setThemeMenuOpen(false);
@@ -3897,7 +3931,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         />
       )}
 
-      {/* Left Floating Tool Dock */}
+      {/* Left Floating Tool Dock (hidden in mobile waterfall mode) */}
+      {!showMobileWaterfall && (
       <aside className="glass-dark absolute left-3 top-1/2 -translate-y-1/2 z-30 rounded-xl p-1 flex flex-col gap-0.5">
         {(
           [
@@ -3942,6 +3977,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           );
         })}
       </aside>
+      )}
 
       {/* Tool Banner Hint */}
       {tool !== 'select' && (
@@ -3961,26 +3997,28 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         </div>
       )}
 
-      {/* Bottom-Right Minimap (collapsed by default) */}
-      <Minimap
-        items={board.items}
-        hiddenNodeIds={hiddenNodeIds}
-        viewport={board.viewport}
-        canvasWidth={containerSize.width}
-        canvasHeight={containerSize.height}
-        open={showMinimap}
-        onToggle={() => setShowMinimap((v) => !v)}
-        onFitScreen={handleFitScreen}
-        onPanTo={(nextX, nextY) =>
-          onUpdateBoard({
-            ...board,
-            viewport: { ...board.viewport, x: nextX, y: nextY },
-          })
-        }
-      />
+      {/* Bottom-Right Minimap & Zoom Controls (hidden in mobile waterfall mode) */}
+      {!showMobileWaterfall && (
+        <>
+          <Minimap
+            items={board.items}
+            hiddenNodeIds={hiddenNodeIds}
+            viewport={board.viewport}
+            canvasWidth={containerSize.width}
+            canvasHeight={containerSize.height}
+            open={showMinimap}
+            onToggle={() => setShowMinimap((v) => !v)}
+            onFitScreen={handleFitScreen}
+            onPanTo={(nextX, nextY) =>
+              onUpdateBoard({
+                ...board,
+                viewport: { ...board.viewport, x: nextX, y: nextY },
+              })
+            }
+          />
 
-      {/* Bottom-Right Zoom & Navigation Controls */}
-      <div className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+          {/* Bottom-Right Zoom & Navigation Controls */}
+          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
         <button
           onClick={() => setZoomAt(board.viewport.zoom - 0.15)}
           disabled={board.viewport.zoom <= 0.25}
@@ -4027,10 +4065,98 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <MapIcon className="w-4 h-4" />
         </button>
       </div>
+        </>
+      )}
 
-      {/* Infinite Canvas */}
+      {showMobileWaterfall ? (
+        <MobileBoardWaterfall
+          board={board}
+          isDark={isDark}
+          onUpdateItem={(updated, commit) => {
+            const nextItems = board.items.map((i) => (i.id === updated.id ? updated : i));
+            if (commit) commitChange(nextItems);
+            else onUpdateBoard({ ...board, items: nextItems });
+          }}
+          onDeleteItem={(id) => deleteItems([id])}
+          onPreviewImage={(img) => setLightboxUrl(img.url)}
+          onNotify={onNotify}
+          onQuickAdd={(kind) => {
+            if (kind === 'image' || kind === 'link') {
+              setMediaModal({ mode: kind, canvasPos: getCanvasCenter() });
+              return;
+            }
+            const maxY = board.items.reduce(
+              (m, it) => Math.max(m, it.y + estimateItemHeight(it)),
+              120
+            );
+            const x = 160;
+            const y = maxY + 32;
+            let newItem: BoardItem;
+            if (kind === 'sticky') {
+              newItem = {
+                id: generateId('stk'),
+                type: 'sticky',
+                x,
+                y,
+                width: 220,
+                height: 160,
+                text: '',
+                color: 'yellow',
+              };
+            } else if (kind === 'text') {
+              newItem = {
+                id: generateId('txt'),
+                type: 'text',
+                x,
+                y,
+                width: 280,
+                text: '',
+                fontSize: 'md',
+                color: '#1E293B',
+              };
+            } else if (kind === 'list') {
+              newItem = {
+                id: generateId('lst'),
+                type: 'list',
+                x,
+                y,
+                width: 260,
+                title: '新清单',
+                listType: 'checklist',
+                color: 'blue',
+                entries: [{ id: generateId('le'), text: '待办事项', checked: false }],
+              };
+            } else if (kind === 'table') {
+              newItem = {
+                id: generateId('tbl'),
+                type: 'table',
+                x,
+                y,
+                width: 420,
+                hasHeaderRow: true,
+                rows: [
+                  ['列 1', '列 2'],
+                  ['', ''],
+                ],
+              };
+            } else {
+              newItem = {
+                id: generateId('code'),
+                type: 'code',
+                x,
+                y,
+                width: 480,
+                code: '',
+                language: 'typescript',
+                showLineNumbers: true,
+              };
+            }
+            commitChange([...board.items, newItem]);
+          }}
+        />
+      ) : (
+      /* Infinite Canvas */
       <div
-        ref={containerRef}
         style={gridBgStyle}
         className={`w-full h-full relative overflow-hidden ${cursorClass}`}
         onPointerDown={handleCanvasPointerDown}
@@ -5826,6 +5952,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Media Insert Modal */}
       {mediaModal && (
