@@ -119,19 +119,99 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
       });
     }
 
-    // Column-first reading order: top-to-bottom within each vertical column, left-to-right across columns
-    const byLeft = result.slice().sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
-    const columns: { minX: number; maxX: number; items: WaterfallCard[] }[] = [];
+    // Group nearby multi-column images into image-grid units (read left-to-right, then top-to-bottom)
+    type SortUnit = { x: number; maxX: number; y: number; cards: WaterfallCard[] };
+    const imageCards = result.filter(
+      (c): c is Extract<WaterfallCard, { kind: 'item' }> & { item: ImageItem } =>
+        c.kind === 'item' && c.item.type === 'image'
+    );
+    const nonImageCards = result.filter(
+      (c) => !(c.kind === 'item' && c.item.type === 'image')
+    );
 
-    for (const card of byLeft) {
-      const cardW = Math.max(1, card.maxX - card.x);
+    const imgVisited = new Set<string>();
+    const sortUnits: SortUnit[] = nonImageCards.map((c) => ({
+      x: c.x,
+      maxX: c.maxX,
+      y: c.y,
+      cards: [c],
+    }));
+
+    const imgBottom = (c: (typeof imageCards)[number]) => c.y + (c.item.height || 234);
+
+    for (const seed of imageCards) {
+      if (imgVisited.has(seed.id)) continue;
+      imgVisited.add(seed.id);
+      const cluster = [seed];
+      const queue = [seed];
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        const curBottom = imgBottom(cur);
+        for (const cand of imageCards) {
+          if (imgVisited.has(cand.id)) continue;
+          const dxGap = Math.max(0, Math.max(cur.x, cand.x) - Math.min(cur.maxX, cand.maxX));
+          const dyGap = Math.max(0, Math.max(cur.y, cand.y) - Math.min(curBottom, imgBottom(cand)));
+          if (dxGap <= 120 && dyGap <= 120) {
+            imgVisited.add(cand.id);
+            cluster.push(cand);
+            queue.push(cand);
+          }
+        }
+      }
+
+      // Check if this image cluster spans multiple horizontal positions (an image grid/row)
+      const hasHorizontalPair = cluster.some((a) =>
+        cluster.some((b) => a.id !== b.id && Math.max(a.x, b.x) >= Math.min(a.maxX, b.maxX) - 20)
+      );
+
+      if (cluster.length >= 2 && hasHorizontalPair) {
+        // Row-first inside image group: top-to-bottom rows, left-to-right within each row
+        const byY = cluster.slice().sort((a, b) => a.y - b.y);
+        const imgRows: typeof cluster[] = [];
+        let rowTop = 0;
+        let rowBottom = 0;
+        for (const img of byY) {
+          const h = img.item.height || 234;
+          if (imgRows.length === 0) {
+            imgRows.push([img]);
+            rowTop = img.y;
+            rowBottom = img.y + h;
+          } else if (img.y < rowBottom - 16 || Math.abs(img.y - rowTop) <= 60) {
+            imgRows[imgRows.length - 1].push(img);
+            rowBottom = Math.max(rowBottom, img.y + h);
+          } else {
+            imgRows.push([img]);
+            rowTop = img.y;
+            rowBottom = img.y + h;
+          }
+        }
+        const orderedImages = imgRows.flatMap((r) => r.slice().sort((a, b) => a.x - b.x));
+        sortUnits.push({
+          x: Math.min(...cluster.map((c) => c.x)),
+          maxX: Math.max(...cluster.map((c) => c.maxX)),
+          y: Math.min(...cluster.map((c) => c.y)),
+          cards: orderedImages,
+        });
+      } else {
+        for (const img of cluster) {
+          sortUnits.push({ x: img.x, maxX: img.maxX, y: img.y, cards: [img] });
+        }
+      }
+    }
+
+    // Column-first reading order across top-level units: top-to-bottom within column, left-to-right across columns
+    const byLeft = sortUnits.slice().sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+    const columns: { minX: number; maxX: number; units: SortUnit[] }[] = [];
+
+    for (const unit of byLeft) {
+      const unitW = Math.max(1, unit.maxX - unit.x);
       let matchedCol: (typeof columns)[number] | null = null;
       let bestOverlap = 0;
 
       for (const col of columns) {
         const colW = Math.max(1, col.maxX - col.minX);
-        const overlap = Math.min(col.maxX, card.maxX) - Math.max(col.minX, card.x);
-        const threshold = Math.min(colW, cardW) * 0.3;
+        const overlap = Math.min(col.maxX, unit.maxX) - Math.max(col.minX, unit.x);
+        const threshold = Math.min(colW, unitW) * 0.3;
         if (overlap >= threshold && overlap > bestOverlap) {
           bestOverlap = overlap;
           matchedCol = col;
@@ -139,17 +219,20 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
       }
 
       if (matchedCol) {
-        matchedCol.items.push(card);
-        matchedCol.minX = Math.min(matchedCol.minX, card.x);
-        matchedCol.maxX = Math.max(matchedCol.maxX, card.maxX);
+        matchedCol.units.push(unit);
+        matchedCol.minX = Math.min(matchedCol.minX, unit.x);
+        matchedCol.maxX = Math.max(matchedCol.maxX, unit.maxX);
       } else {
-        columns.push({ minX: card.x, maxX: card.maxX, items: [card] });
+        columns.push({ minX: unit.x, maxX: unit.maxX, units: [unit] });
       }
     }
 
     columns.sort((a, b) => a.minX - b.minX);
     return columns.flatMap((col) =>
-      col.items.slice().sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x))
+      col.units
+        .slice()
+        .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x))
+        .flatMap((u) => u.cards)
     );
   }, [board.items]);
 
