@@ -4,6 +4,50 @@ import type { TableItem } from '../../types/board';
 import { LIST_CARD_COLORS } from '../../utils/theme';
 import { parseTableFromClipboard } from '../../utils/whimsicalClipboard';
 
+const CJK_OR_FULLWIDTH_RE = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
+const NARROW_ASCII_RE = /[ilI1.,;:'"|!()\[\]{} ]/;
+
+function estimateLineWidthPx(line: string): number {
+  let width = 0;
+  for (const ch of line) {
+    if (CJK_OR_FULLWIDTH_RE.test(ch)) {
+      width += 12.5;
+    } else if (ch >= 'A' && ch <= 'Z') {
+      width += 8;
+    } else if (NARROW_ASCII_RE.test(ch)) {
+      width += 4.5;
+    } else {
+      width += 6.8;
+    }
+  }
+  return width;
+}
+
+export function computeAdaptiveColWidths(rows: string[][]): number[] {
+  const colCount = Math.max(1, rows[0]?.length || 1);
+  const widths: number[] = [];
+  for (let c = 0; c < colCount; c++) {
+    let maxTextPx = 0;
+    for (let r = 0; r < rows.length; r++) {
+      const cell = rows[r]?.[c] ?? '';
+      if (!cell) continue;
+      const lines = cell.split('\n');
+      for (const line of lines) {
+        const w = estimateLineWidthPx(line);
+        if (w > maxTextPx) maxTextPx = w;
+      }
+    }
+    const colW = Math.min(360, Math.max(72, Math.ceil(maxTextPx + 28)));
+    widths.push(colW);
+  }
+  return widths;
+}
+
+export function computeAdaptiveTableWidth(rows: string[][]): number {
+  const sum = computeAdaptiveColWidths(rows).reduce((acc, w) => acc + w, 0);
+  return Math.min(1280, Math.max(240, sum + 2));
+}
+
 interface TableCardProps {
   item: TableItem;
   isSelected: boolean;
@@ -65,7 +109,9 @@ export const TableCard: React.FC<TableCardProps> = ({
   const commitIfDirty = () => {
     if (dirtyRef.current) {
       dirtyRef.current = false;
-      onUpdateItem(item, true);
+      const adaptiveWidth = computeAdaptiveTableWidth(item.rows);
+      const nextWidth = adaptiveWidth > item.width ? adaptiveWidth : item.width;
+      onUpdateItem(nextWidth !== item.width ? { ...item, width: nextWidth } : item, true);
     }
   };
 
@@ -146,8 +192,8 @@ export const TableCard: React.FC<TableCardProps> = ({
       });
     });
 
-    const nextWidth =
-      neededCols > colCount ? Math.min(1080, item.width + (neededCols - colCount) * 110) : item.width;
+    const adaptiveWidth = computeAdaptiveTableWidth(nextRows);
+    const nextWidth = Math.max(item.width, adaptiveWidth);
     onUpdateItem({ ...item, width: nextWidth, rows: nextRows }, true);
   };
 
@@ -248,6 +294,15 @@ export const TableCard: React.FC<TableCardProps> = ({
         {/* Table grid */}
         <div className="w-full overflow-x-auto">
           <table className="w-full border-collapse table-fixed text-xs">
+            <colgroup>
+              {(() => {
+                const colWidths = computeAdaptiveColWidths(item.rows);
+                const total = colWidths.reduce((s, w) => s + w, 0) || 1;
+                return colWidths.map((w, cIdx) => (
+                  <col key={cIdx} style={{ width: `${((w / total) * 100).toFixed(2)}%` }} />
+                ));
+              })()}
+            </colgroup>
             <tbody>
               {item.rows.map((row, rIdx) => {
                 const isHeaderRow = hasHeader && rIdx === 0;

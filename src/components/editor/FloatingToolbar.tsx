@@ -45,6 +45,7 @@ import {
   NODE_COLORS,
   STICKY_COLORS,
 } from '../../utils/theme';
+import { computeAdaptiveTableWidth } from './TableCard';
 
 interface FloatingToolbarProps {
   board: Board;
@@ -1440,6 +1441,21 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
             >
               + 列
+            </button>
+            <button
+              onClick={() =>
+                onCommitChange(
+                  board.items.map((i) =>
+                    i.id === selectedItem.id && i.type === 'table'
+                      ? { ...i, width: computeAdaptiveTableWidth(i.rows) }
+                      : i
+                  )
+                )
+              }
+              title="根据文本自适应列宽"
+              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+            >
+              自适应
             </button>
           </div>
         </>

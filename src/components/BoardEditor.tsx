@@ -106,7 +106,7 @@ import type { MediaKind, MediaPayload } from './MediaModal';
 import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
-import { TableCard } from './editor/TableCard';
+import { TableCard, computeAdaptiveTableWidth } from './editor/TableCard';
 import { FlowNode } from './editor/FlowNode';
 import type { FlowDirection } from './editor/FlowNode';
 import { ImageCropOverlay } from './editor/ImageCropOverlay';
@@ -2091,7 +2091,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       if (parsedTable && parsedTable.rows.length > 0) {
         e.preventDefault();
         const colCount = parsedTable.rows[0].length;
-        const width = Math.min(840, Math.max(320, colCount * 145));
+        const width = computeAdaptiveTableWidth(parsedTable.rows);
         const center = getCanvasCenter();
         const newTable: BoardItem = {
           id: generateId('tbl'),
