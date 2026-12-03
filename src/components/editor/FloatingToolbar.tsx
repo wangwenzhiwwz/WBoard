@@ -1447,7 +1447,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 onCommitChange(
                   board.items.map((i) =>
                     i.id === selectedItem.id && i.type === 'table'
-                      ? { ...i, width: computeAdaptiveTableWidth(i.rows) }
+                      ? { ...i, width: computeAdaptiveTableWidth(i.rows), colWidths: undefined }
                       : i
                   )
                 )

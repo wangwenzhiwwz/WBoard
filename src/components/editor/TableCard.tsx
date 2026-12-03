@@ -1,7 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Copy,
+  GripHorizontal,
+  GripVertical,
+  Maximize2,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type { TableItem } from '../../types/board';
-import { LIST_CARD_COLORS } from '../../utils/theme';
 import { parseTableFromClipboard } from '../../utils/whimsicalClipboard';
 
 const CJK_OR_FULLWIDTH_RE = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/;
@@ -11,13 +21,13 @@ function estimateLineWidthPx(line: string): number {
   let width = 0;
   for (const ch of line) {
     if (CJK_OR_FULLWIDTH_RE.test(ch)) {
-      width += 12.5;
+      width += 13;
     } else if (ch >= 'A' && ch <= 'Z') {
-      width += 8;
+      width += 8.2;
     } else if (NARROW_ASCII_RE.test(ch)) {
-      width += 4.5;
+      width += 4.6;
     } else {
-      width += 6.8;
+      width += 7;
     }
   }
   return width;
@@ -37,7 +47,7 @@ export function computeAdaptiveColWidths(rows: string[][]): number[] {
         if (w > maxTextPx) maxTextPx = w;
       }
     }
-    const colW = Math.min(360, Math.max(72, Math.ceil(maxTextPx + 28)));
+    const colW = Math.min(360, Math.max(76, Math.ceil(maxTextPx + 26)));
     widths.push(colW);
   }
   return widths;
@@ -58,6 +68,11 @@ interface TableCardProps {
   onUpdateItem: (updated: TableItem, commit?: boolean) => void;
 }
 
+type ActiveMenu =
+  | { kind: 'row'; index: number }
+  | { kind: 'col'; index: number }
+  | null;
+
 export const TableCard: React.FC<TableCardProps> = ({
   item,
   isSelected,
@@ -67,25 +82,41 @@ export const TableCard: React.FC<TableCardProps> = ({
   onResizePointerDown,
   onUpdateItem,
 }) => {
-  const theme = LIST_CARD_COLORS[item.color || 'purple'] || LIST_CARD_COLORS.purple;
   const hasHeader = item.hasHeaderRow !== false;
   const colCount = Math.max(1, item.rows[0]?.length || 1);
 
   const [focusCell, setFocusCell] = useState<{ r: number; c: number } | null>(null);
+  const [activeCell, setActiveCell] = useState<{ r: number; c: number } | null>(null);
+  const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null);
+  const [resizingColIdx, setResizingColIdx] = useState<number | null>(null);
+  const [hoverColDivider, setHoverColDivider] = useState<number | null>(null);
+
   const cellRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
   const dirtyRef = useRef(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const itemRef = useRef(item);
+  itemRef.current = item;
 
   const cellKey = (r: number, c: number) => `${r}:${c}`;
+
+  const effectiveColWidths = React.useMemo(() => {
+    if (item.colWidths && item.colWidths.length === colCount) {
+      return item.colWidths;
+    }
+    return computeAdaptiveColWidths(item.rows);
+  }, [item.colWidths, item.rows, colCount]);
+
+  const totalColWidth = effectiveColWidths.reduce((s, w) => s + w, 0) || 1;
 
   const syncTextareaHeight = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.max(24, el.scrollHeight)}px`;
+    el.style.height = `${Math.max(22, el.scrollHeight)}px`;
   };
 
   useEffect(() => {
     cellRefs.current.forEach((el) => syncTextareaHeight(el));
-  }, [item.rows, item.width]);
+  }, [item.rows, item.width, item.colWidths]);
 
   useEffect(() => {
     if (!focusCell) return;
@@ -98,6 +129,17 @@ export const TableCard: React.FC<TableCardProps> = ({
     setFocusCell(null);
   }, [focusCell, item.rows.length, colCount]);
 
+  useEffect(() => {
+    if (!activeMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setActiveMenu(null);
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    return () => window.removeEventListener('pointerdown', onDown);
+  }, [activeMenu]);
+
   const updateCell = (rIdx: number, cIdx: number, value: string) => {
     dirtyRef.current = true;
     const nextRows = item.rows.map((row, r) =>
@@ -109,15 +151,20 @@ export const TableCard: React.FC<TableCardProps> = ({
   const commitIfDirty = () => {
     if (dirtyRef.current) {
       dirtyRef.current = false;
-      const adaptiveWidth = computeAdaptiveTableWidth(item.rows);
-      const nextWidth = adaptiveWidth > item.width ? adaptiveWidth : item.width;
-      onUpdateItem(nextWidth !== item.width ? { ...item, width: nextWidth } : item, true);
+      if (!item.colWidths) {
+        const adaptiveWidth = computeAdaptiveTableWidth(item.rows);
+        const nextWidth = adaptiveWidth > item.width ? adaptiveWidth : item.width;
+        onUpdateItem(nextWidth !== item.width ? { ...item, width: nextWidth } : item, true);
+      } else {
+        onUpdateItem(item, true);
+      }
     }
   };
 
-  const addRow = (afterIndex?: number) => {
+  const insertRowAt = (rIdx: number, position: 'before' | 'after') => {
     dirtyRef.current = false;
-    const insertAt = afterIndex !== undefined ? afterIndex + 1 : item.rows.length;
+    setActiveMenu(null);
+    const insertAt = position === 'before' ? rIdx : rIdx + 1;
     const newRow = Array.from({ length: colCount }, () => '');
     const nextRows = [...item.rows];
     nextRows.splice(insertAt, 0, newRow);
@@ -125,31 +172,124 @@ export const TableCard: React.FC<TableCardProps> = ({
     setFocusCell({ r: insertAt, c: 0 });
   };
 
+  const duplicateRow = (rIdx: number) => {
+    dirtyRef.current = false;
+    setActiveMenu(null);
+    const copy = [...(item.rows[rIdx] || Array.from({ length: colCount }, () => ''))];
+    const nextRows = [...item.rows];
+    nextRows.splice(rIdx + 1, 0, copy);
+    onUpdateItem({ ...item, rows: nextRows }, true);
+    setFocusCell({ r: rIdx + 1, c: 0 });
+  };
+
   const deleteRow = (rIdx: number) => {
     if (item.rows.length <= 1) return;
     dirtyRef.current = false;
+    setActiveMenu(null);
     const nextRows = item.rows.filter((_, idx) => idx !== rIdx);
     onUpdateItem({ ...item, rows: nextRows }, true);
   };
 
-  const addColumn = () => {
+  const insertColumnAt = (cIdx: number, position: 'before' | 'after') => {
     dirtyRef.current = false;
-    const nextColNum = colCount + 1;
-    const nextRows = item.rows.map((row, rIdx) => [
-      ...row,
-      hasHeader && rIdx === 0 ? `列 ${nextColNum}` : '',
-    ]);
-    const nextWidth = Math.min(960, item.width + 110);
-    onUpdateItem({ ...item, width: nextWidth, rows: nextRows }, true);
-    setFocusCell({ r: 0, c: colCount });
+    setActiveMenu(null);
+    const insertAt = position === 'before' ? cIdx : cIdx + 1;
+    const nextRows = item.rows.map((row, rIdx) => {
+      const next = [...row];
+      next.splice(insertAt, 0, hasHeader && rIdx === 0 ? `列 ${colCount + 1}` : '');
+      return next;
+    });
+    const nextColWidths = item.colWidths
+      ? (() => {
+          const cw = [...item.colWidths];
+          cw.splice(insertAt, 0, 120);
+          return cw;
+        })()
+      : undefined;
+    const nextWidth = Math.min(1280, item.width + 120);
+    onUpdateItem(
+      { ...item, width: nextWidth, rows: nextRows, ...(nextColWidths ? { colWidths: nextColWidths } : {}) },
+      true
+    );
+    setFocusCell({ r: 0, c: insertAt });
   };
 
   const deleteColumn = (cIdx: number) => {
     if (colCount <= 1) return;
     dirtyRef.current = false;
+    setActiveMenu(null);
     const nextRows = item.rows.map((row) => row.filter((_, idx) => idx !== cIdx));
-    const nextWidth = Math.max(240, Math.round((item.width / colCount) * (colCount - 1)));
-    onUpdateItem({ ...item, width: nextWidth, rows: nextRows }, true);
+    const nextColWidths = item.colWidths ? item.colWidths.filter((_, idx) => idx !== cIdx) : undefined;
+    const removedW = effectiveColWidths[cIdx] || 110;
+    const nextWidth = Math.max(240, Math.round(item.width - removedW));
+    onUpdateItem(
+      { ...item, width: nextWidth, rows: nextRows, ...(nextColWidths ? { colWidths: nextColWidths } : {}) },
+      true
+    );
+  };
+
+  const autoFitColumn = (cIdx: number) => {
+    setActiveMenu(null);
+    const idealCols = computeAdaptiveColWidths(item.rows);
+    const baseCols = [...effectiveColWidths];
+    const scaledCurrentCols = baseCols.map((w) => (w / totalColWidth) * item.width);
+    scaledCurrentCols[cIdx] = idealCols[cIdx];
+    const nextWidth = Math.min(1280, Math.max(240, Math.round(scaledCurrentCols.reduce((s, w) => s + w, 0) + 2)));
+    onUpdateItem(
+      {
+        ...item,
+        width: nextWidth,
+        colWidths: scaledCurrentCols.map((w) => Math.round(w)),
+      },
+      true
+    );
+  };
+
+  const handleColResizeStart = (e: React.PointerEvent, cIdx: number) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const startX = e.clientX;
+    // Current rendered pixel widths for each column
+    const renderedCols = effectiveColWidths.map((w) => Math.max(60, Math.round((w / totalColWidth) * item.width)));
+    const origColW = renderedCols[cIdx];
+    const origTableW = item.width;
+    setResizingColIdx(cIdx);
+
+    let latestCols = renderedCols;
+    let latestTableW = origTableW;
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const nextColW = Math.min(600, Math.max(60, Math.round(origColW + dx)));
+      const delta = nextColW - origColW;
+      latestCols = renderedCols.map((w, idx) => (idx === cIdx ? nextColW : w));
+      latestTableW = Math.min(1400, Math.max(240, origTableW + delta));
+      onUpdateItem(
+        {
+          ...itemRef.current,
+          width: latestTableW,
+          colWidths: latestCols,
+        },
+        false
+      );
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setResizingColIdx(null);
+      onUpdateItem(
+        {
+          ...itemRef.current,
+          width: latestTableW,
+          colWidths: latestCols,
+        },
+        true
+      );
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   };
 
   const handleCellPaste = (
@@ -194,7 +334,7 @@ export const TableCard: React.FC<TableCardProps> = ({
 
     const adaptiveWidth = computeAdaptiveTableWidth(nextRows);
     const nextWidth = Math.max(item.width, adaptiveWidth);
-    onUpdateItem({ ...item, width: nextWidth, rows: nextRows }, true);
+    onUpdateItem({ ...item, width: nextWidth, colWidths: undefined, rows: nextRows }, true);
   };
 
   const handleCellKeyDown = (
@@ -202,6 +342,12 @@ export const TableCard: React.FC<TableCardProps> = ({
     rIdx: number,
     cIdx: number
   ) => {
+    const el = e.currentTarget;
+    const val = el.value;
+    const selStart = el.selectionStart ?? 0;
+    const selEnd = el.selectionEnd ?? 0;
+    const hasSelection = selStart !== selEnd;
+
     if (e.key === 'Tab') {
       e.preventDefault();
       commitIfDirty();
@@ -217,7 +363,7 @@ export const TableCard: React.FC<TableCardProps> = ({
         } else if (rIdx + 1 < item.rows.length) {
           setFocusCell({ r: rIdx + 1, c: 0 });
         } else {
-          addRow(rIdx);
+          insertRowAt(rIdx, 'after');
         }
       }
       return;
@@ -229,7 +375,53 @@ export const TableCard: React.FC<TableCardProps> = ({
       if (rIdx + 1 < item.rows.length) {
         setFocusCell({ r: rIdx + 1, c: cIdx });
       } else {
-        addRow(rIdx);
+        insertRowAt(rIdx, 'after');
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowUp' && !hasSelection) {
+      const textBefore = val.slice(0, selStart);
+      if (!textBefore.includes('\n') && rIdx > 0) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx - 1, c: cIdx });
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown' && !hasSelection) {
+      const textAfter = val.slice(selEnd);
+      if (!textAfter.includes('\n') && rIdx + 1 < item.rows.length) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx + 1, c: cIdx });
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowLeft' && !hasSelection && selStart === 0) {
+      if (cIdx > 0) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx, c: cIdx - 1 });
+      } else if (rIdx > 0) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx - 1, c: colCount - 1 });
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowRight' && !hasSelection && selEnd === val.length) {
+      if (cIdx + 1 < colCount) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx, c: cIdx + 1 });
+      } else if (rIdx + 1 < item.rows.length) {
+        e.preventDefault();
+        commitIfDirty();
+        setFocusCell({ r: rIdx + 1, c: 0 });
       }
       return;
     }
@@ -237,9 +429,11 @@ export const TableCard: React.FC<TableCardProps> = ({
     if (e.key === 'Escape') {
       e.preventDefault();
       commitIfDirty();
-      e.currentTarget.blur();
+      el.blur();
     }
   };
+
+  const borderColorClass = isDark ? 'border-[#373737]' : 'border-[#e9e9e7]';
 
   return (
     <div
@@ -249,190 +443,362 @@ export const TableCard: React.FC<TableCardProps> = ({
         width: item.width,
       }}
       onPointerDown={onPointerDown}
-      className={`group absolute pointer-events-auto rounded-2xl border overflow-visible transition-shadow ${
+      className={`group/table absolute pointer-events-auto rounded-lg transition-shadow select-none ${
         isDark
-          ? 'bg-slate-800/95 border-slate-700 text-slate-100 shadow-lg'
-          : 'bg-white border-slate-200/90 text-slate-800 shadow-md'
+          ? 'bg-[#191919] text-[#ebebeb] shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+          : 'bg-white text-[#37352f] shadow-[0_1px_4px_rgba(15,15,15,0.08)]'
       } ${
         isSelected
           ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
-          : 'hover:shadow-lg'
+          : ''
       } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
     >
-      <div className="rounded-2xl overflow-hidden">
-        {/* Top accent bar */}
-        <div style={{ backgroundColor: theme.accent }} className="h-1.5 w-full" />
+      {/* Top Notion-style subtle drag grip pill (appears on hover/select) */}
+      <div
+        title="拖拽移动表格"
+        className={`absolute -top-3 left-2 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-medium cursor-grab active:cursor-grabbing transition-opacity ${
+          isSelected ? 'opacity-100' : 'opacity-0 group-hover/table:opacity-100'
+        } ${
+          isDark
+            ? 'bg-[#252525] border-[#373737] text-neutral-400'
+            : 'bg-white border-[#e9e9e7] text-neutral-400 shadow-xs'
+        }`}
+      >
+        <GripHorizontal className="w-3 h-3" />
+      </div>
 
-        {/* Header bar (drag handle + optional title + dimensions badge) */}
-        <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-700/70">
+      {/* Optional clean title (only rendered if table has a title) */}
+      {Boolean(item.title) && (
+        <div className={`px-3 py-1.5 border border-b-0 rounded-t-lg ${borderColorClass}`}>
           <input
             value={item.title || ''}
-            placeholder="表格标题..."
+            placeholder="无标题表格"
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => {
               dirtyRef.current = true;
               onUpdateItem({ ...item, title: e.target.value }, false);
             }}
             onBlur={commitIfDirty}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commitIfDirty();
-                setFocusCell({ r: 0, c: 0 });
-              }
-            }}
-            className="flex-1 min-w-0 bg-transparent font-bold text-xs leading-snug focus:outline-none placeholder:opacity-40"
+            className="w-full bg-transparent font-semibold text-[13px] leading-snug focus:outline-none placeholder:opacity-40"
           />
-          <span
-            style={{ backgroundColor: theme.softBg, color: theme.accent }}
-            className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums"
-          >
-            {item.rows.length} × {colCount}
-          </span>
         </div>
+      )}
 
-        {/* Table grid */}
-        <div className="w-full overflow-x-auto">
-          <table className="w-full border-collapse table-fixed text-xs">
-            <colgroup>
-              {(() => {
-                const colWidths = computeAdaptiveColWidths(item.rows);
-                const total = colWidths.reduce((s, w) => s + w, 0) || 1;
-                return colWidths.map((w, cIdx) => (
-                  <col key={cIdx} style={{ width: `${((w / total) * 100).toFixed(2)}%` }} />
-                ));
-              })()}
-            </colgroup>
-            <tbody>
-              {item.rows.map((row, rIdx) => {
-                const isHeaderRow = hasHeader && rIdx === 0;
-                const isStripedRow = Boolean(item.striped) && !isHeaderRow && rIdx % 2 === 0;
-                return (
-                  <tr
-                    key={rIdx}
-                    className={`group/row relative transition-colors ${
-                      isHeaderRow
-                        ? isDark
-                          ? 'bg-slate-900/65 font-semibold text-slate-100'
-                          : 'bg-slate-50/95 font-semibold text-slate-900'
-                        : isStripedRow
-                        ? isDark
-                          ? 'bg-slate-900/30'
-                          : 'bg-slate-50/50'
-                        : ''
-                    }`}
-                  >
-                    {Array.from({ length: colCount }, (_, cIdx) => {
-                      const val = row[cIdx] ?? '';
-                      return (
-                        <td
-                          key={cIdx}
-                          className={`group/cell relative align-top border-b border-r last:border-r-0 ${
-                            rIdx === item.rows.length - 1 ? 'border-b-0' : ''
-                          } ${
-                            isDark ? 'border-slate-700/80' : 'border-slate-200/80'
-                          } p-0`}
-                        >
-                          <textarea
-                            ref={(el) => {
-                              const k = cellKey(rIdx, cIdx);
-                              if (el) cellRefs.current.set(k, el);
-                              else cellRefs.current.delete(k);
-                            }}
-                            rows={1}
-                            value={val}
-                            placeholder={isHeaderRow ? `列 ${cIdx + 1}` : ''}
+      {/* Main Notion Table Frame */}
+      <div
+        className={`relative border overflow-visible ${borderColorClass} ${
+          item.title ? 'rounded-b-lg' : 'rounded-lg'
+        }`}
+      >
+        <table className="w-full border-collapse table-fixed text-[13px]">
+          <colgroup>
+            {effectiveColWidths.map((w, cIdx) => (
+              <col key={cIdx} style={{ width: `${((w / totalColWidth) * 100).toFixed(2)}%` }} />
+            ))}
+          </colgroup>
+          <tbody>
+            {item.rows.map((row, rIdx) => {
+              const isHeaderRow = hasHeader && rIdx === 0;
+              const isStripedRow = Boolean(item.striped) && !isHeaderRow && rIdx % 2 === 0;
+              return (
+                <tr
+                  key={rIdx}
+                  className={`group/row relative transition-colors ${
+                    isHeaderRow
+                      ? isDark
+                        ? 'bg-white/[0.055] font-medium text-[#f1f1ef]'
+                        : 'bg-[#f7f6f3] font-medium text-[#37352f]'
+                      : isStripedRow
+                      ? isDark
+                        ? 'bg-white/[0.02]'
+                        : 'bg-[#fbfbfa]'
+                      : ''
+                  }`}
+                >
+                  {Array.from({ length: colCount }, (_, cIdx) => {
+                    const val = row[cIdx] ?? '';
+                    const isFocused = activeCell?.r === rIdx && activeCell?.c === cIdx;
+                    const isColDividerActive =
+                      resizingColIdx === cIdx || hoverColDivider === cIdx;
+                    const isFirstRow = rIdx === 0;
+                    const isFirstCol = cIdx === 0;
+                    const isLastRow = rIdx === item.rows.length - 1;
+                    const isLastCol = cIdx === colCount - 1;
+
+                    return (
+                      <td
+                        key={cIdx}
+                        className={`group/cell relative align-top border-b border-r ${borderColorClass} ${
+                          isLastRow ? 'border-b-0' : ''
+                        } ${isLastCol ? 'border-r-0' : ''} p-0 ${
+                          isFirstRow && isFirstCol && !item.title ? 'rounded-tl-[7px]' : ''
+                        } ${isFirstRow && isLastCol && !item.title ? 'rounded-tr-[7px]' : ''} ${
+                          isLastRow && isFirstCol ? 'rounded-bl-[7px]' : ''
+                        } ${isLastRow && isLastCol ? 'rounded-br-[7px]' : ''}`}
+                      >
+                        <textarea
+                          ref={(el) => {
+                            const k = cellKey(rIdx, cIdx);
+                            if (el) cellRefs.current.set(k, el);
+                            else cellRefs.current.delete(k);
+                          }}
+                          rows={1}
+                          value={val}
+                          placeholder={isHeaderRow ? `列 ${cIdx + 1}` : ''}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onFocus={() => setActiveCell({ r: rIdx, c: cIdx })}
+                          onChange={(e) => {
+                            syncTextareaHeight(e.currentTarget);
+                            updateCell(rIdx, cIdx, e.target.value);
+                          }}
+                          onBlur={() => {
+                            setActiveCell((prev) =>
+                              prev?.r === rIdx && prev?.c === cIdx ? null : prev
+                            );
+                            commitIfDirty();
+                          }}
+                          onPaste={(e) => handleCellPaste(e, rIdx, cIdx)}
+                          onKeyDown={(e) => handleCellKeyDown(e, rIdx, cIdx)}
+                          style={
+                            isFocused
+                              ? {
+                                  boxShadow: 'inset 0 0 0 1.5px rgba(35, 131, 226, 0.7)',
+                                }
+                              : undefined
+                          }
+                          className={`w-full min-h-[32px] block resize-none overflow-hidden bg-transparent px-2.5 py-[6px] text-[13px] leading-[1.45] focus:outline-none placeholder:opacity-35 ${
+                            isFocused
+                              ? isDark
+                                ? 'bg-[#2383e2]/[0.08]'
+                                : 'bg-[#2383e2]/[0.04]'
+                              : ''
+                          } ${isHeaderRow ? 'font-medium' : 'font-normal'}`}
+                        />
+
+                        {/* Row handle on first column */}
+                        {isFirstCol && (
+                          <button
+                            type="button"
                             onPointerDown={(e) => e.stopPropagation()}
-                            onChange={(e) => {
-                              syncTextareaHeight(e.currentTarget);
-                              updateCell(rIdx, cIdx, e.target.value);
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveMenu((prev) =>
+                                prev?.kind === 'row' && prev.index === rIdx
+                                  ? null
+                                  : { kind: 'row', index: rIdx }
+                              );
                             }}
-                            onBlur={commitIfDirty}
-                            onPaste={(e) => handleCellPaste(e, rIdx, cIdx)}
-                            onKeyDown={(e) => handleCellKeyDown(e, rIdx, cIdx)}
-                            className={`w-full block resize-none overflow-hidden bg-transparent px-2.5 py-2 text-xs leading-snug focus:outline-none focus:bg-violet-500/5 dark:focus:bg-violet-400/10 placeholder:opacity-35 ${
-                              isHeaderRow ? 'font-semibold' : ''
+                            title="行操作"
+                            className={`absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-3 h-5 rounded-sm flex items-center justify-center transition-opacity cursor-pointer ${
+                              activeMenu?.kind === 'row' && activeMenu.index === rIdx
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover/row:opacity-100'
+                            } ${
+                              isDark
+                                ? 'bg-[#2a2a2a] text-neutral-400 hover:text-white border border-[#3c3c3c]'
+                                : 'bg-white text-neutral-400 hover:text-neutral-700 border border-[#e5e5e3] shadow-xs'
+                            }`}
+                          >
+                            <GripVertical className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+
+                        {/* Row context menu */}
+                        {isFirstCol && activeMenu?.kind === 'row' && activeMenu.index === rIdx && (
+                          <div
+                            ref={menuRef}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className={`absolute left-0 top-full mt-1 z-40 w-36 rounded-lg border py-1 text-xs shadow-lg ${
+                              isDark
+                                ? 'bg-[#252525] border-[#3a3a3a] text-neutral-200'
+                                : 'bg-white border-[#e6e6e4] text-[#37352f]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => insertRowAt(rIdx, 'before')}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5 opacity-70" />
+                              <span>上方插入行</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertRowAt(rIdx, 'after')}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5 opacity-70" />
+                              <span>下方插入行</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => duplicateRow(rIdx)}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5 opacity-70" />
+                              <span>复制行</span>
+                            </button>
+                            {item.rows.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteRow(rIdx)}
+                                className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-rose-500/10 text-rose-500 text-left cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>删除行</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Column handle on top row */}
+                        {isFirstRow && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveMenu((prev) =>
+                                prev?.kind === 'col' && prev.index === cIdx
+                                  ? null
+                                  : { kind: 'col', index: cIdx }
+                              );
+                            }}
+                            title="列操作"
+                            className={`absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 h-3 w-5 rounded-sm flex items-center justify-center transition-opacity cursor-pointer ${
+                              activeMenu?.kind === 'col' && activeMenu.index === cIdx
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover/cell:opacity-100'
+                            } ${
+                              isDark
+                                ? 'bg-[#2a2a2a] text-neutral-400 hover:text-white border border-[#3c3c3c]'
+                                : 'bg-white text-neutral-400 hover:text-neutral-700 border border-[#e5e5e3] shadow-xs'
+                            }`}
+                          >
+                            <GripHorizontal className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+
+                        {/* Column context menu */}
+                        {isFirstRow && activeMenu?.kind === 'col' && activeMenu.index === cIdx && (
+                          <div
+                            ref={menuRef}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className={`absolute left-1/2 -translate-x-1/2 top-2 z-40 w-40 rounded-lg border py-1 text-xs shadow-lg ${
+                              isDark
+                                ? 'bg-[#252525] border-[#3a3a3a] text-neutral-200'
+                                : 'bg-white border-[#e6e6e4] text-[#37352f]'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => insertColumnAt(cIdx, 'before')}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5 opacity-70" />
+                              <span>左侧插入列</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => insertColumnAt(cIdx, 'after')}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5 opacity-70" />
+                              <span>右侧插入列</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => autoFitColumn(cIdx)}
+                              className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-neutral-500/10 text-left cursor-pointer"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5 opacity-70" />
+                              <span>自适应此列宽</span>
+                            </button>
+                            {colCount > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteColumn(cIdx)}
+                                className="w-full px-2.5 py-1.5 flex items-center gap-2 hover:bg-rose-500/10 text-rose-500 text-left cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>删除列</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Notion-style column divider resize handle */}
+                        <div
+                          onPointerDown={(e) => handleColResizeStart(e, cIdx)}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            autoFitColumn(cIdx);
+                          }}
+                          onMouseEnter={() => setHoverColDivider(cIdx)}
+                          onMouseLeave={() =>
+                            setHoverColDivider((prev) => (prev === cIdx ? null : prev))
+                          }
+                          title="拖拽调整列宽，双击自适应"
+                          className="absolute top-0 bottom-0 -right-[3px] w-[7px] z-10 cursor-col-resize flex justify-center"
+                        >
+                          <div
+                            className={`w-[2px] h-full transition-colors ${
+                              isColDividerActive ? 'bg-[#2383e2]' : 'bg-transparent'
                             }`}
                           />
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
 
-                          {/* Column delete button on header cells */}
-                          {rIdx === 0 && colCount > 1 && (
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={() => deleteColumn(cIdx)}
-                              title="删除此列"
-                              className="opacity-0 group-hover/cell:opacity-100 focus:opacity-100 absolute top-1 right-1 p-0.5 rounded bg-slate-200/80 dark:bg-slate-700/80 text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/20 transition cursor-pointer"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-
-                          {/* Row delete button on last column */}
-                          {cIdx === colCount - 1 && item.rows.length > 1 && (
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={() => deleteRow(rIdx)}
-                              title="删除此行"
-                              className="opacity-0 group-hover/row:opacity-100 focus:opacity-100 absolute bottom-1 right-1 p-0.5 rounded bg-slate-200/80 dark:bg-slate-700/80 text-slate-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/20 transition cursor-pointer"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Footer "+ 添加行" bar */}
+        {/* Notion-style right-edge "+" add column strip */}
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => addRow()}
-          className={`w-full flex items-center justify-center gap-1 py-1.5 text-[11px] font-medium border-t transition cursor-pointer ${
-            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          onClick={() => insertColumnAt(colCount - 1, 'after')}
+          title="添加列"
+          className={`absolute top-0 bottom-0 -right-5 w-4 rounded flex items-center justify-center transition-opacity cursor-pointer ${
+            isSelected ? 'opacity-80' : 'opacity-0 group-hover/table:opacity-80'
           } ${
             isDark
-              ? 'border-slate-700/70 text-slate-400 hover:text-slate-200 hover:bg-slate-700/40'
-              : 'border-slate-200/70 text-slate-400 hover:text-slate-700 hover:bg-slate-50'
+              ? 'text-neutral-400 hover:text-white hover:bg-white/10'
+              : 'text-neutral-400 hover:text-neutral-700 hover:bg-black/[0.05]'
           }`}
         >
-          <Plus className="w-3 h-3" />
-          <span>添加行</span>
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Notion-style bottom-edge "+" add row strip */}
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => insertRowAt(item.rows.length - 1, 'after')}
+          title="添加行"
+          className={`absolute left-0 right-0 -bottom-5 h-4 rounded flex items-center justify-center transition-opacity cursor-pointer ${
+            isSelected ? 'opacity-80' : 'opacity-0 group-hover/table:opacity-80'
+          } ${
+            isDark
+              ? 'text-neutral-400 hover:text-white hover:bg-white/10'
+              : 'text-neutral-400 hover:text-neutral-700 hover:bg-black/[0.05]'
+          }`}
+        >
+          <Plus className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Right-side "+ 列" quick button */}
-      <button
-        type="button"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={addColumn}
-        title="添加列"
-        className={`absolute -right-7 top-1/2 -translate-y-1/2 w-5 h-10 rounded-r-lg border flex items-center justify-center transition cursor-pointer ${
-          isSelected ? 'opacity-90' : 'opacity-0 group-hover:opacity-90'
-        } ${
-          isDark
-            ? 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700'
-            : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 shadow-xs'
-        }`}
-      >
-        <Plus className="w-3 h-3" />
-      </button>
-
-      {/* Right-edge resize handle */}
+      {/* Right-edge overall table resize handle */}
       <div
         onPointerDown={(e) => {
           e.stopPropagation();
           onResizePointerDown(e);
         }}
-        title="拖拽调整宽度"
-        className="opacity-0 group-hover:opacity-100 transition absolute right-0 top-3 bottom-3 w-1.5 cursor-ew-resize hover:bg-violet-400/50 rounded-r"
+        title="拖拽调整表格总宽"
+        className="opacity-0 group-hover/table:opacity-100 transition absolute right-0 top-2 bottom-2 w-1 cursor-ew-resize hover:bg-[#2383e2]/60 rounded-r"
       />
     </div>
   );
