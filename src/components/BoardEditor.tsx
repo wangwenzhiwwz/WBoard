@@ -1232,12 +1232,12 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   }, [selectedItemsList]);
 
   const alignSelectedItems = useCallback(
-    (mode: 'left' | 'centerX' | 'top' | 'centerY' | 'tidy') => {
+    (mode: 'left' | 'centerX' | 'top' | 'centerY' | 'tidy' | 'grid16x9') => {
       if (selectedItemsList.length < 2) return;
       const selSet = new Set(selectedIds);
       const getH = (item: BoardItem) => estimateItemHeight(item);
 
-      const posMap = new Map<string, { x: number; y: number }>();
+      const posMap = new Map<string, { x: number; y: number; width?: number; height?: number }>();
 
       if (mode === 'left') {
         const minX = Math.min(...selectedItemsList.map((i) => i.x));
@@ -1269,14 +1269,21 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             y: Math.round(avgCy - getH(item) / 2),
           });
         }
-      } else if (mode === 'tidy') {
+      } else if (mode === 'tidy' || mode === 'grid16x9') {
         const sorted = [...selectedItemsList].sort((a, b) =>
           Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x
         );
         const startX = Math.min(...sorted.map((i) => i.x));
         const startY = Math.min(...sorted.map((i) => i.y));
         const cols = sorted.length <= 3 ? sorted.length : Math.ceil(Math.sqrt(sorted.length));
-        const gap = 24;
+        const gap = 20;
+        const allImages = sorted.every((i) => i.type === 'image');
+        const uniformImgW =
+          mode === 'grid16x9'
+            ? 416
+            : allImages
+            ? Math.round(sorted.reduce((s, i) => s + i.width, 0) / sorted.length)
+            : 0;
         let curX = startX;
         let curY = startY;
         let rowMaxH = 0;
@@ -1287,9 +1294,22 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             curY += rowMaxH + gap;
             rowMaxH = 0;
           }
-          posMap.set(item.id, { x: Math.round(curX), y: Math.round(curY) });
-          curX += item.width + gap;
-          rowMaxH = Math.max(rowMaxH, getH(item));
+          let nextW = item.width;
+          let nextH = getH(item);
+          if (allImages && item.type === 'image') {
+            nextW = uniformImgW;
+            nextH =
+              mode === 'grid16x9'
+                ? 234
+                : Math.max(48, Math.round((item.height / Math.max(1, item.width)) * nextW));
+          }
+          posMap.set(item.id, {
+            x: Math.round(curX),
+            y: Math.round(curY),
+            ...(allImages ? { width: nextW, height: nextH } : {}),
+          });
+          curX += nextW + gap;
+          rowMaxH = Math.max(rowMaxH, nextH);
         });
       }
 
@@ -1297,6 +1317,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         boardRef.current.items.map((item) => {
           if (selSet.has(item.id) && posMap.has(item.id)) {
             const p = posMap.get(item.id)!;
+            if (p.width !== undefined && p.height !== undefined && item.type === 'image') {
+              return { ...item, x: p.x, y: p.y, width: p.width, height: p.height };
+            }
             return { ...item, x: p.x, y: p.y };
           }
           return item;
@@ -1962,7 +1985,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           const file = clipItem.getAsFile();
           if (file) {
             try {
-              const { dataUrl, width, height } = await compressImageFile(file);
+              const { dataUrl } = await compressImageFile(file);
               if (selectedMindForPaste) {
                 const next = boardRef.current.items.map((i) =>
                   i.id === selectedMindForPaste.id && i.type === 'mindmap'
@@ -1979,9 +2002,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 onNotify?.('已粘贴图片到思维导图节点', 'success');
                 return;
               }
-              const targetW = 420;
-              const aspect = width > 0 ? height / width : 0.7;
-              const targetH = Math.max(160, Math.min(540, Math.round(targetW * aspect)));
+              const targetW = 416;
+              const targetH = 234;
               const center = getCanvasCenter();
               const imgItem: BoardItem = {
                 id: generateId('img'),
@@ -2075,10 +2097,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const imgItem: BoardItem = {
           id: generateId('img'),
           type: 'image',
-          x: Math.round(center.x - 210),
-          y: Math.round(center.y - 150),
-          width: 420,
-          height: 300,
+          x: Math.round(center.x - 208),
+          y: Math.round(center.y - 117),
+          width: 416,
+          height: 234,
           url: text,
         };
         commitChange([...boardRef.current.items, imgItem]);
@@ -3207,10 +3229,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     const loaded = await Promise.all(
       files.map(async (file): Promise<BoardItem | null> => {
         try {
-          const { dataUrl, width, height } = await compressImageFile(file);
-          const targetW = 420;
-          const aspect = width > 0 ? height / width : 0.7;
-          const targetH = Math.max(160, Math.min(540, Math.round(targetW * aspect)));
+          const { dataUrl } = await compressImageFile(file);
+          const targetW = 416;
+          const targetH = 234;
           return {
             id: generateId('img'),
             type: 'image',
@@ -3425,10 +3446,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         const imgItem: BoardItem = {
           id: generateId('img'),
           type: 'image',
-          x: Math.round(pos.x - 210),
-          y: Math.round(pos.y - 150),
-          width: 420,
-          height: 300,
+          x: Math.round(pos.x - 208),
+          y: Math.round(pos.y - 117),
+          width: 416,
+          height: 234,
           url: payload.url,
           caption: payload.title,
         };
@@ -3635,6 +3656,15 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   <LayoutGrid className="w-3.5 h-3.5" />
                   整理对齐
                 </button>
+                {selectedItemsList.every((i) => i.type === 'image') && (
+                  <button
+                    onClick={() => alignSelectedItems('grid16x9')}
+                    title="统一为 16:9 尺寸并规整网格排列"
+                    className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-500/20 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-700 dark:text-sky-200 flex items-center gap-1 cursor-pointer ml-0.5"
+                  >
+                    16:9 规整
+                  </button>
+                )}
               </div>
             )}
 
