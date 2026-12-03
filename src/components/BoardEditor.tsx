@@ -639,6 +639,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const isMobile = containerSize.width > 0 && containerSize.width < 768;
   const [mobileViewMode, setMobileViewMode] = useState<'waterfall' | 'canvas'>('waterfall');
   const showMobileWaterfall = isMobile && mobileViewMode === 'waterfall';
+  const pinchRef = useRef<{
+    dist: number;
+    zoom: number;
+    vpX: number;
+    vpY: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
 
   const [tool, setTool] = useState<ToolType>('select');
   const [spacePressed, setSpacePressed] = useState(false);
@@ -2385,8 +2393,18 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   // Canvas pointer down
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     setExportMenuOpen(false);
-    if (e.button === 1 || spacePressed || tool === 'hand') {
+    if (
+      e.button === 1 ||
+      spacePressed ||
+      tool === 'hand' ||
+      (e.pointerType === 'touch' && tool === 'select')
+    ) {
       e.preventDefault();
+      if (e.pointerType === 'touch' && tool === 'select') {
+        setSelectedIds([]);
+        setSelectedConnectorId(null);
+        setEditingId(null);
+      }
       dragRef.current = {
         kind: 'pan',
         startClientX: e.clientX,
@@ -3548,20 +3566,22 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   return (
     <div ref={containerRef} className="relative h-screen w-screen overflow-hidden select-none">
       {/* Top Floating Header */}
-      <header className="absolute top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+      <header className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         {/* Left: Back + Brand + Title */}
-        <div className="pointer-events-auto flex items-center gap-2 glass-light rounded-2xl px-3 py-1.5 min-w-0">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 glass-light rounded-2xl px-2 sm:px-3 py-1.5 min-w-0">
           <button
             onClick={onBack}
             title={isTemplateMode ? '保存并返回模板中心' : '返回画板管理'}
-            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
+            className="p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
 
-          <BrandLogo size={26} />
+          <span className="hidden sm:inline-flex">
+            <BrandLogo size={26} />
+          </span>
 
-          <div className="h-5 w-px bg-slate-200 shrink-0" />
+          <div className="hidden sm:block h-5 w-px bg-slate-200 shrink-0" />
 
           {isTemplateMode && (
             <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:text-violet-200 text-[11px] font-semibold shrink-0">
@@ -3760,7 +3780,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         {/* Right: Actions + Export Menu */}
         <div
           ref={headerMenusRef}
-          className="pointer-events-auto relative flex items-center gap-1.5 glass-light rounded-2xl px-2.5 py-1.5 shrink-0"
+          className="pointer-events-auto relative flex items-center gap-1 sm:gap-1.5 glass-light rounded-2xl px-2 sm:px-2.5 py-1.5 shrink-0"
         >
           <button
             onClick={handleUndo}
@@ -3778,17 +3798,17 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           >
             <Redo2 className="w-4 h-4" />
           </button>
-          <div className="h-5 w-px bg-slate-200 mx-0.5" />
+          <div className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" />
           <button
             onClick={() => commitChange(autoLayoutMindMap(board.items))}
             title="一键自动对齐思维导图"
-            className="px-2.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium items-center gap-1.5 transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">整理导图</span>
+            <span>整理导图</span>
           </button>
 
-          <div className="relative">
+          <div className="relative hidden sm:block">
             <button
               onClick={() => {
                 setExportMenuOpen(false);
@@ -4031,9 +4051,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         />
       )}
 
-      {/* Left Floating Tool Dock (hidden in mobile waterfall mode) */}
+      {/* Left Floating Tool Dock (bottom horizontal bar on mobile, left vertical dock on md+) */}
       {!showMobileWaterfall && (
-      <aside className="glass-dark absolute left-3 top-1/2 -translate-y-1/2 z-30 rounded-xl p-1 flex flex-col gap-0.5">
+      <aside className="glass-dark absolute left-3 right-3 bottom-3 md:left-3 md:right-auto md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 rounded-xl p-1 flex flex-row md:flex-col gap-0.5 overflow-x-auto md:overflow-visible justify-between md:justify-start">
         {(
           [
             { id: 'select', icon: MousePointer2, label: '选择 (V)' },
@@ -4118,7 +4138,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           />
 
           {/* Bottom-Right Zoom & Navigation Controls */}
-          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <div className="absolute bottom-16 right-3 md:bottom-4 md:right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
         <button
           onClick={() => setZoomAt(board.viewport.zoom - 0.15)}
           disabled={board.viewport.zoom <= 0.25}
@@ -4257,9 +4277,51 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       ) : (
       /* Infinite Canvas */
       <div
-        style={gridBgStyle}
+        style={{ ...gridBgStyle, touchAction: 'none' }}
         className={`w-full h-full relative overflow-hidden ${cursorClass}`}
         onPointerDown={handleCanvasPointerDown}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            const midX = (t1.clientX + t2.clientX) / 2;
+            const midY = (t1.clientY + t2.clientY) / 2;
+            dragRef.current = null;
+            pinchRef.current = {
+              dist: Math.max(1, dist),
+              zoom: board.viewport.zoom,
+              vpX: board.viewport.x,
+              vpY: board.viewport.y,
+              midX,
+              midY,
+            };
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 2 && pinchRef.current) {
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            const midX = (t1.clientX + t2.clientX) / 2;
+            const midY = (t1.clientY + t2.clientY) / 2;
+            const p = pinchRef.current;
+            const nextZoom = Math.min(2.4, Math.max(0.25, p.zoom * (dist / p.dist)));
+            const worldX = (p.midX - p.vpX) / p.zoom;
+            const worldY = (p.midY - p.vpY) / p.zoom;
+            onUpdateBoard({
+              ...boardRef.current,
+              viewport: {
+                zoom: nextZoom,
+                x: Math.round(midX - worldX * nextZoom),
+                y: Math.round(midY - worldY * nextZoom),
+              },
+            });
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length < 2) {
+            pinchRef.current = null;
+          }
+        }}
         onPointerMove={(e) => {
           if (
             tool === 'mindmap' ||
