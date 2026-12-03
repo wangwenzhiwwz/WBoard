@@ -179,7 +179,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full overflow-y-auto pt-16 pb-24 px-3 ${
+      className={`relative w-full h-full overflow-y-auto pt-20 pb-28 px-3 ${
         isDark ? 'bg-[#0B1120]' : 'bg-[#F8FAFC]'
       }`}
     >

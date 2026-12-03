@@ -3786,7 +3786,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="撤销 (Ctrl+Z)"
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer"
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : ''} p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -3794,7 +3794,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             title="重做 (Ctrl+Shift+Z)"
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer"
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : ''} p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -3880,40 +3880,41 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             )}
           </div>
 
+          {isMobile && (
+            <div className="inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileViewMode('waterfall')}
+                className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                  mobileViewMode === 'waterfall'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                瀑布流
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileViewMode('canvas')}
+                className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                  mobileViewMode === 'canvas'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                画布
+              </button>
+            </div>
+          )}
+
           <div className="relative">
-            {isMobile && (
-              <div className="inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 mr-1">
-                <button
-                  type="button"
-                  onClick={() => setMobileViewMode('waterfall')}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
-                    mobileViewMode === 'waterfall'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  瀑布流
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileViewMode('canvas')}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-medium transition ${
-                    mobileViewMode === 'canvas'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  画布
-                </button>
-              </div>
-            )}
             <button
               onClick={() => {
                 setThemeMenuOpen(false);
                 setExportMenuOpen((v) => !v);
               }}
               title="导出画板"
-              className="px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
+              className="px-2 sm:px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">导出</span>
@@ -3984,7 +3985,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => setShowHelp(true)}
             title="快捷键说明 (?)"
-            className="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
+            className="hidden sm:inline-flex p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
