@@ -159,7 +159,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
           </p>
         </div>
       ) : (
-        <div className="columns-1 min-[420px]:columns-2 gap-3 max-w-3xl mx-auto">
+        <div className="columns-1 max-w-xl mx-auto">
           {cards.map((card) => {
             if (card.kind === 'mindmap-tree') {
               const theme = isDark
