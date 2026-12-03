@@ -42,8 +42,16 @@ interface MobileBoardWaterfallProps {
 }
 
 type WaterfallCard =
-  | { kind: 'mindmap-tree'; id: string; x: number; y: number; root: MindMapNodeItem; nodes: MindMapNodeItem[] }
-  | { kind: 'item'; id: string; x: number; y: number; item: BoardItem };
+  | {
+      kind: 'mindmap-tree';
+      id: string;
+      x: number;
+      maxX: number;
+      y: number;
+      root: MindMapNodeItem;
+      nodes: MindMapNodeItem[];
+    }
+  | { kind: 'item'; id: string; x: number; maxX: number; y: number; item: BoardItem };
 
 export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
   board,
@@ -84,11 +92,16 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
         }
       };
       walk(root);
+      const allTree = [root, ...collected];
+      const treeMinX = Math.min(...allTree.map((n) => n.x));
+      const treeMaxX = Math.max(...allTree.map((n) => n.x + n.width));
+      const treeMinY = Math.min(...allTree.map((n) => n.y));
       result.push({
         kind: 'mindmap-tree',
         id: root.id,
-        x: root.x,
-        y: root.y,
+        x: treeMinX,
+        maxX: treeMaxX,
+        y: treeMinY,
         root,
         nodes: collected,
       });
@@ -100,20 +113,44 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
         kind: 'item',
         id: item.id,
         x: item.x,
+        maxX: item.x + item.width,
         y: item.y,
         item,
       });
     }
 
-    // Visual reading order: row bands of 140px, then left-to-right
-    result.sort((a, b) => {
-      const bandA = Math.round(a.y / 140);
-      const bandB = Math.round(b.y / 140);
-      if (bandA !== bandB) return bandA - bandB;
-      return a.x - b.x;
-    });
+    // Column-first reading order: top-to-bottom within each vertical column, left-to-right across columns
+    const byLeft = result.slice().sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+    const columns: { minX: number; maxX: number; items: WaterfallCard[] }[] = [];
 
-    return result;
+    for (const card of byLeft) {
+      const cardW = Math.max(1, card.maxX - card.x);
+      let matchedCol: (typeof columns)[number] | null = null;
+      let bestOverlap = 0;
+
+      for (const col of columns) {
+        const colW = Math.max(1, col.maxX - col.minX);
+        const overlap = Math.min(col.maxX, card.maxX) - Math.max(col.minX, card.x);
+        const threshold = Math.min(colW, cardW) * 0.3;
+        if (overlap >= threshold && overlap > bestOverlap) {
+          bestOverlap = overlap;
+          matchedCol = col;
+        }
+      }
+
+      if (matchedCol) {
+        matchedCol.items.push(card);
+        matchedCol.minX = Math.min(matchedCol.minX, card.x);
+        matchedCol.maxX = Math.max(matchedCol.maxX, card.maxX);
+      } else {
+        columns.push({ minX: card.x, maxX: card.maxX, items: [card] });
+      }
+    }
+
+    columns.sort((a, b) => a.minX - b.minX);
+    return columns.flatMap((col) =>
+      col.items.slice().sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x))
+    );
   }, [board.items]);
 
   const depthMap = useMemo(() => {
