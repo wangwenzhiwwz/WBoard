@@ -21,6 +21,7 @@ import {
   Download,
   HelpCircle,
   X,
+  ChevronLeft,
   ChevronRight,
   Star,
   AlignLeft,
@@ -674,6 +675,59 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     canvasPos?: { x: number; y: number };
   } | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  const lightboxImages = useMemo(() => {
+    const sorted = board.items
+      .slice()
+      .sort((a, b) => {
+        const bandA = Math.round(a.y / 140);
+        const bandB = Math.round(b.y / 140);
+        return bandA !== bandB ? bandA - bandB : a.x - b.x;
+      });
+    const urls: string[] = [];
+    const seen = new Set<string>();
+    const pushUrl = (url: string) => {
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      urls.push(url);
+    };
+    for (const it of sorted) {
+      if (it.type === 'image') {
+        pushUrl(it.url);
+      } else if (it.type === 'mindmap' && it.media) {
+        for (const m of it.media) {
+          if (m.kind === 'image') pushUrl(m.url);
+        }
+      }
+    }
+    return urls;
+  }, [board.items]);
+
+  useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setLightboxUrl(null);
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (lightboxImages.length <= 1) return;
+        const curIdx = lightboxImages.indexOf(lightboxUrl);
+        if (curIdx === -1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const nextIdx =
+          e.key === 'ArrowLeft'
+            ? (curIdx - 1 + lightboxImages.length) % lightboxImages.length
+            : (curIdx + 1) % lightboxImages.length;
+        setLightboxUrl(lightboxImages[nextIdx]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [lightboxUrl, lightboxImages]);
   const [showHelp, setShowHelp] = useState(false);
   const [showMinimap, setShowMinimap] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -5970,24 +6024,70 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       )}
 
       {/* Image Lightbox */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-6"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <button
+      {lightboxUrl && (() => {
+        const curIdx = lightboxImages.indexOf(lightboxUrl);
+        const hasMultiple = lightboxImages.length > 1 && curIdx !== -1;
+        const goPrev = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (!hasMultiple) return;
+          setLightboxUrl(lightboxImages[(curIdx - 1 + lightboxImages.length) % lightboxImages.length]);
+        };
+        const goNext = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (!hasMultiple) return;
+          setLightboxUrl(lightboxImages[(curIdx + 1) % lightboxImages.length]);
+        };
+        return (
+          <div
+            className="fixed inset-0 bg-black/85 backdrop-blur-xs z-50 flex items-center justify-center p-6"
             onClick={() => setLightboxUrl(null)}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
           >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxUrl}
-            alt="大图预览"
-            className="max-w-full max-h-full rounded-xl shadow-2xl object-contain"
-          />
-        </div>
-      )}
+            <button
+              onClick={() => setLightboxUrl(null)}
+              title="关闭 (Esc)"
+              className="absolute top-5 right-5 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {hasMultiple && (
+              <button
+                onClick={goPrev}
+                title="上一张 (←)"
+                className="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer transition"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            )}
+
+            <img
+              src={lightboxUrl}
+              alt="大图预览"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full rounded-xl shadow-2xl object-contain"
+            />
+
+            {hasMultiple && (
+              <button
+                onClick={goNext}
+                title="下一张 (→)"
+                className="absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer transition"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
+
+            {hasMultiple && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute bottom-5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/55 text-white/90 text-xs font-medium tabular-nums"
+              >
+                {curIdx + 1} / {lightboxImages.length}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Keyboard Shortcuts Modal */}
       {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
