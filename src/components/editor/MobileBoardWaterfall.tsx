@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Link2,
   ListTodo,
+  MoreHorizontal,
   Play,
   Plus,
   Share2,
@@ -28,7 +29,7 @@ import type {
   TextItem,
 } from '../../types/board';
 import { STICKY_COLORS, LIST_CARD_COLORS, resolveNodeTheme, resolveNodeThemeDark } from '../../utils/theme';
-import { getSiteHostname, normalizeSiteUrl, getYouTubeThumbnail } from '../../utils/media';
+import { generateId, getSiteHostname, normalizeSiteUrl, getYouTubeThumbnail } from '../../utils/media';
 import { SiteFavicon } from '../SiteFavicon';
 
 interface MobileBoardWaterfallProps {
@@ -63,6 +64,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
   onNotify,
 }) => {
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [cardMenuId, setCardMenuId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const cards = useMemo<WaterfallCard[]>(() => {
@@ -159,13 +161,11 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
         }
       }
 
-      // Check if this image cluster spans multiple horizontal positions (an image grid/row)
       const hasHorizontalPair = cluster.some((a) =>
         cluster.some((b) => a.id !== b.id && Math.max(a.x, b.x) >= Math.min(a.maxX, b.maxX) - 20)
       );
 
       if (cluster.length >= 2 && hasHorizontalPair) {
-        // Row-first inside image group: top-to-bottom rows, left-to-right within each row
         const byY = cluster.slice().sort((a, b) => a.y - b.y);
         const imgRows: typeof cluster[] = [];
         let rowTop = 0;
@@ -199,7 +199,6 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
       }
     }
 
-    // Column-first reading order across top-level units: top-to-bottom within column, left-to-right across columns
     const byLeft = sortUnits.slice().sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
     const columns: { minX: number; maxX: number; units: SortUnit[] }[] = [];
 
@@ -260,8 +259,56 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
     ? 'bg-slate-800/95 border-slate-700/80 text-slate-100 shadow-md'
     : 'bg-white border-slate-200/90 text-slate-800 shadow-xs';
 
+  const renderCardMenu = (itemId: string, overlay = false) => {
+    const isOpen = cardMenuId === itemId;
+    return (
+      <div className={overlay ? 'absolute top-2 right-2 z-20' : 'relative shrink-0'}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setCardMenuId(isOpen ? null : itemId);
+          }}
+          aria-label="更多操作"
+          className={`w-8 h-8 rounded-full flex items-center justify-center transition ${
+            overlay
+              ? 'bg-black/45 text-white backdrop-blur-xs active:bg-black/65'
+              : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10'
+          }`}
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+        {isOpen && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute right-0 top-full mt-1 w-32 rounded-xl border py-1 shadow-xl z-30 text-xs ${
+              isDark
+                ? 'bg-slate-800 border-slate-700 text-slate-200'
+                : 'bg-white border-slate-200 text-slate-700'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setCardMenuId(null);
+                onDeleteItem(itemId);
+              }}
+              className="w-full px-3 py-2 flex items-center gap-2 text-rose-500 hover:bg-rose-500/10 text-left"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>删除此卡片</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
+      onClick={() => {
+        if (cardMenuId) setCardMenuId(null);
+      }}
       className={`relative w-full h-full overflow-y-auto pt-20 pb-28 px-3 ${
         isDark ? 'bg-[#0B1120]' : 'bg-[#F8FAFC]'
       }`}
@@ -298,10 +345,17 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                   </div>
                   <div
                     style={{ borderLeftColor: theme.stroke }}
-                    className="border-l-[3px] pl-2.5 font-semibold text-sm leading-snug mb-2"
+                    className="border-l-[3px] pl-2.5 mb-2"
                   >
-                    {card.root.emoji ? `${card.root.emoji} ` : ''}
-                    {card.root.text || '中心主题'}
+                    <input
+                      value={card.root.text}
+                      placeholder="中心主题"
+                      onChange={(e) =>
+                        onUpdateItem({ ...card.root, text: e.target.value }, false)
+                      }
+                      onBlur={() => onUpdateItem(card.root, true)}
+                      className="w-full bg-transparent font-semibold text-[15px] leading-snug focus:outline-none"
+                    />
                   </div>
                   {card.nodes.length > 0 && (
                     <div className="space-y-1.5 mt-2">
@@ -310,14 +364,19 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                         return (
                           <div
                             key={node.id}
-                            style={{ paddingLeft: `${(depth - 1) * 12}px` }}
-                            className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+                            style={{ paddingLeft: `${(depth - 1) * 14}px` }}
+                            className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300"
                           >
-                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-                            <span className="break-words">
-                              {node.emoji ? `${node.emoji} ` : ''}
-                              {node.text || '空白节点'}
-                            </span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                            <input
+                              value={node.text}
+                              placeholder="空白节点"
+                              onChange={(e) =>
+                                onUpdateItem({ ...node, text: e.target.value }, false)
+                              }
+                              onBlur={() => onUpdateItem(node, true)}
+                              className="flex-1 min-w-0 bg-transparent py-0.5 text-[14px] leading-snug focus:outline-none focus:text-slate-900 dark:focus:text-white"
+                            />
                           </div>
                         );
                       })}
@@ -335,26 +394,21 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                 <div
                   key={item.id}
                   style={{ backgroundColor: st.bg, borderColor: st.border, color: st.text }}
-                  className="break-inside-avoid mb-3 rounded-2xl border p-3.5 shadow-xs relative group"
+                  className="break-inside-avoid mb-3 rounded-2xl border p-3.5 shadow-xs relative"
                 >
-                  <button
-                    type="button"
-                    onClick={() => onDeleteItem(item.id)}
-                    aria-label="删除"
-                    className="absolute top-1.5 right-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl opacity-65 active:opacity-100 hover:bg-black/10 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  <textarea
-                    value={item.text}
-                    placeholder="输入想法..."
-                    rows={Math.min(8, Math.max(3, item.text.split('\n').length))}
-                    onChange={(e) =>
-                      onUpdateItem({ ...item, text: e.target.value } as StickyNoteItem, false)
-                    }
-                    onBlur={() => onUpdateItem(item, true)}
-                    className="w-full pr-6 bg-transparent resize-none text-sm leading-relaxed focus:outline-none placeholder:opacity-45"
-                  />
+                  <div className="flex items-start gap-2">
+                    <textarea
+                      value={item.text}
+                      placeholder="输入想法..."
+                      rows={Math.min(12, Math.max(3, item.text.split('\n').length))}
+                      onChange={(e) =>
+                        onUpdateItem({ ...item, text: e.target.value } as StickyNoteItem, false)
+                      }
+                      onBlur={() => onUpdateItem(item, true)}
+                      className="flex-1 min-w-0 bg-transparent resize-none text-[15px] leading-relaxed focus:outline-none placeholder:opacity-45"
+                    />
+                    {renderCardMenu(item.id)}
+                  </div>
                 </div>
               );
             }
@@ -365,26 +419,21 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                   key={item.id}
                   className={`break-inside-avoid mb-3 rounded-2xl border p-3.5 relative ${cardSurface}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onDeleteItem(item.id)}
-                    aria-label="删除"
-                    className="absolute top-2.5 right-2.5 p-1 rounded-lg text-slate-400 hover:text-rose-500 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                  <textarea
-                    value={item.text}
-                    placeholder="输入文字..."
-                    rows={Math.min(8, Math.max(2, item.text.split('\n').length))}
-                    onChange={(e) =>
-                      onUpdateItem({ ...item, text: e.target.value } as TextItem, false)
-                    }
-                    onBlur={() => onUpdateItem(item, true)}
-                    className={`w-full pr-6 bg-transparent resize-none leading-relaxed focus:outline-none ${
-                      item.bold ? 'font-bold text-base' : 'text-sm'
-                    }`}
-                  />
+                  <div className="flex items-start gap-2">
+                    <textarea
+                      value={item.text}
+                      placeholder="输入文字..."
+                      rows={Math.min(12, Math.max(2, item.text.split('\n').length))}
+                      onChange={(e) =>
+                        onUpdateItem({ ...item, text: e.target.value } as TextItem, false)
+                      }
+                      onBlur={() => onUpdateItem(item, true)}
+                      className={`flex-1 min-w-0 bg-transparent resize-none leading-relaxed focus:outline-none ${
+                        item.bold ? 'font-bold text-base' : 'text-[15px]'
+                      }`}
+                    />
+                    {renderCardMenu(item.id)}
+                  </div>
                 </div>
               );
             }
@@ -396,14 +445,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                   key={item.id}
                   className={`break-inside-avoid mb-3 rounded-2xl border overflow-hidden relative ${cardSurface}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onDeleteItem(item.id)}
-                    aria-label="删除图片"
-                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/50 text-white backdrop-blur-xs"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {renderCardMenu(item.id, true)}
                   <div
                     onClick={() => onPreviewImage(item)}
                     className="w-full overflow-hidden cursor-pointer bg-slate-100 dark:bg-slate-900"
@@ -440,27 +482,32 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
               const host = item.siteName || getSiteHostname(item.url);
               const href = normalizeSiteUrl(item.url) || item.url;
               return (
-                <a
+                <div
                   key={item.id}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`break-inside-avoid mb-3 rounded-2xl border p-3 flex items-start gap-2.5 block ${cardSurface}`}
+                  className={`break-inside-avoid mb-3 rounded-2xl border p-3 flex items-start gap-2.5 ${cardSurface}`}
                 >
-                  <SiteFavicon url={item.url} className="w-8 h-8 rounded-lg" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold leading-snug line-clamp-2 break-words">
-                      {item.title || host}
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-2.5 min-w-0 flex-1"
+                  >
+                    <SiteFavicon url={item.url} className="w-9 h-9 rounded-lg" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-semibold leading-snug line-clamp-2 break-words">
+                        {item.title || host}
+                      </div>
+                      <div className="text-xs text-slate-400 truncate mt-0.5">{host}</div>
+                      {item.description && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                          {item.description}
+                        </p>
+                      )}
                     </div>
-                    <div className="text-[11px] text-slate-400 truncate mt-0.5">{host}</div>
-                    {item.description && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
-                        {item.description}
-                      </p>
-                    )}
-                  </div>
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-1" />
-                </a>
+                    <ExternalLink className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                  </a>
+                  {renderCardMenu(item.id)}
+                </div>
               );
             }
 
@@ -468,27 +515,27 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
               const thumb = item.youtubeId ? getYouTubeThumbnail(item.youtubeId) : null;
               const href = normalizeSiteUrl(item.url) || item.url;
               return (
-                <a
+                <div
                   key={item.id}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`break-inside-avoid mb-3 rounded-2xl border overflow-hidden block ${cardSurface}`}
+                  className={`break-inside-avoid mb-3 rounded-2xl border overflow-hidden relative ${cardSurface}`}
                 >
-                  <div className="relative aspect-video bg-slate-900 flex items-center justify-center">
-                    {thumb && (
-                      <img src={thumb} alt={item.title || '视频'} className="w-full h-full object-cover" />
-                    )}
-                    <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
-                      <span className="w-10 h-10 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-md">
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </span>
+                  {renderCardMenu(item.id, true)}
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="block">
+                    <div className="relative aspect-video bg-slate-900 flex items-center justify-center">
+                      {thumb && (
+                        <img src={thumb} alt={item.title || '视频'} className="w-full h-full object-cover" />
+                      )}
+                      <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                        <span className="w-11 h-11 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-md">
+                          <Play className="w-5 h-5 fill-current ml-0.5" />
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="px-3 py-2 text-xs font-medium truncate">
-                    {item.title || item.url}
-                  </div>
-                </a>
+                    <div className="px-3 py-2.5 text-sm font-medium truncate">
+                      {item.title || item.url}
+                    </div>
+                  </a>
+                </div>
               );
             }
 
@@ -500,42 +547,75 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                   className={`break-inside-avoid mb-3 rounded-2xl border overflow-hidden ${cardSurface}`}
                 >
                   <div style={{ backgroundColor: theme.accent }} className="h-1 w-full" />
-                  <div className="p-3">
-                    <div className="text-sm font-semibold mb-2">{item.title || '清单'}</div>
+                  <div className="p-3.5">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <input
+                        value={item.title}
+                        placeholder="清单标题"
+                        onChange={(e) =>
+                          onUpdateItem({ ...item, title: e.target.value } as ListItem, false)
+                        }
+                        onBlur={() => onUpdateItem(item, true)}
+                        className="flex-1 min-w-0 bg-transparent text-[15px] font-semibold focus:outline-none"
+                      />
+                      {renderCardMenu(item.id)}
+                    </div>
                     <div className="space-y-1.5">
                       {item.entries.map((entry, idx) => (
-                        <div
-                          key={entry.id}
-                          onClick={() => {
-                            if (item.listType !== 'checklist') return;
-                            const nextEntries = item.entries.map((e) =>
-                              e.id === entry.id ? { ...e, checked: !e.checked } : e
-                            );
-                            onUpdateItem({ ...item, entries: nextEntries } as ListItem, true);
-                          }}
-                          className="flex items-start gap-2 text-xs leading-relaxed cursor-pointer"
-                        >
+                        <div key={entry.id} className="flex items-center gap-2.5 min-h-[34px]">
                           {item.listType === 'checklist' ? (
-                            <span
-                              className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextEntries = item.entries.map((e) =>
+                                  e.id === entry.id ? { ...e, checked: !e.checked } : e
+                                );
+                                onUpdateItem({ ...item, entries: nextEntries } as ListItem, true);
+                              }}
+                              className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
                                 entry.checked
                                   ? 'bg-sky-500 border-sky-500 text-white'
                                   : 'border-slate-300 dark:border-slate-600'
                               }`}
                             >
-                              {entry.checked && <Check className="w-3 h-3" />}
-                            </span>
+                              {entry.checked && <Check className="w-3.5 h-3.5" />}
+                            </button>
                           ) : (
-                            <span className="text-slate-400 shrink-0 font-medium">
+                            <span className="text-slate-400 shrink-0 text-sm font-medium w-5 text-center">
                               {item.listType === 'numbered' ? `${idx + 1}.` : '•'}
                             </span>
                           )}
-                          <span className={entry.checked ? 'line-through opacity-50' : ''}>
-                            {entry.text || '空白项'}
-                          </span>
+                          <input
+                            value={entry.text}
+                            placeholder="待办事项"
+                            onChange={(e) => {
+                              const nextEntries = item.entries.map((ent) =>
+                                ent.id === entry.id ? { ...ent, text: e.target.value } : ent
+                              );
+                              onUpdateItem({ ...item, entries: nextEntries } as ListItem, false);
+                            }}
+                            onBlur={() => onUpdateItem(item, true)}
+                            className={`flex-1 min-w-0 bg-transparent text-sm py-1 focus:outline-none ${
+                              entry.checked ? 'line-through opacity-50' : ''
+                            }`}
+                          />
                         </div>
                       ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextEntries = [
+                          ...item.entries,
+                          { id: generateId('le'), text: '', checked: false },
+                        ];
+                        onUpdateItem({ ...item, entries: nextEntries } as ListItem, true);
+                      }}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 py-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>添加一项</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -549,13 +629,14 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                   key={tbl.id}
                   className={`break-inside-avoid mb-3 rounded-xl border overflow-hidden ${cardSurface}`}
                 >
-                  {tbl.title && (
-                    <div className="px-3 py-1.5 text-xs font-semibold border-b border-slate-200/70 dark:border-slate-700/70">
-                      {tbl.title}
-                    </div>
-                  )}
+                  <div className="px-3 py-1.5 flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70">
+                    <span className="text-xs font-semibold truncate">
+                      {tbl.title || '表格'}
+                    </span>
+                    {renderCardMenu(tbl.id)}
+                  </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-xs">
+                    <table className="w-full border-collapse text-[13px]">
                       <tbody>
                         {tbl.rows.map((row, rIdx) => (
                           <tr
@@ -571,9 +652,21 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                             {row.map((cell, cIdx) => (
                               <td
                                 key={cIdx}
-                                className="px-2.5 py-1.5 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-700/70 whitespace-nowrap"
+                                className="p-0 border-b border-r last:border-r-0 border-slate-200/70 dark:border-slate-700/70"
                               >
-                                {cell || '\u00A0'}
+                                <input
+                                  value={cell}
+                                  onChange={(e) => {
+                                    const nextRows = tbl.rows.map((r, ri) =>
+                                      ri === rIdx
+                                        ? r.map((c, ci) => (ci === cIdx ? e.target.value : c))
+                                        : r
+                                    );
+                                    onUpdateItem({ ...tbl, rows: nextRows }, false);
+                                  }}
+                                  onBlur={() => onUpdateItem(tbl, true)}
+                                  className="w-full min-w-[76px] px-2.5 py-2 bg-transparent text-[13px] focus:outline-none focus:bg-sky-500/5"
+                                />
                               </td>
                             ))}
                           </tr>
@@ -597,28 +690,39 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                       : 'bg-[#f7f6f3] border-[#e6e5e1] text-[#37352f]'
                   }`}
                 >
-                  <div className="px-3 py-1.5 flex items-center justify-between border-b border-black/5 dark:border-white/5 text-[11px]">
-                    <span className="font-medium opacity-75">
+                  <div className="px-3 py-1.5 flex items-center justify-between border-b border-black/5 dark:border-white/5 text-xs">
+                    <span className="font-medium opacity-75 truncate">
                       {codeItem.title || codeItem.language}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(codeItem.code || '').then(() => {
-                          setCopiedId(codeItem.id);
-                          onNotify?.('已复制代码', 'success');
-                          window.setTimeout(() => setCopiedId(null), 1500);
-                        });
-                      }}
-                      className="inline-flex items-center gap-1 opacity-75 hover:opacity-100"
-                    >
-                      {isCopied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                      <span>{isCopied ? '已复制' : '复制'}</span>
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(codeItem.code || '').then(() => {
+                            setCopiedId(codeItem.id);
+                            onNotify?.('已复制代码', 'success');
+                            window.setTimeout(() => setCopiedId(null), 1500);
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-80 hover:opacity-100"
+                      >
+                        {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{isCopied ? '已复制' : '复制'}</span>
+                      </button>
+                      {renderCardMenu(codeItem.id)}
+                    </div>
                   </div>
-                  <pre className="p-3 text-[11.5px] font-mono leading-relaxed overflow-x-auto m-0">
-                    {codeItem.code || '// 空代码块'}
-                  </pre>
+                  <textarea
+                    value={codeItem.code}
+                    placeholder="// 输入代码..."
+                    rows={Math.min(14, Math.max(3, (codeItem.code || '').split('\n').length))}
+                    spellCheck={false}
+                    onChange={(e) =>
+                      onUpdateItem({ ...codeItem, code: e.target.value }, false)
+                    }
+                    onBlur={() => onUpdateItem(codeItem, true)}
+                    className="w-full p-3 text-xs font-mono leading-relaxed bg-transparent resize-none focus:outline-none"
+                  />
                 </div>
               );
             }
@@ -627,7 +731,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`break-inside-avoid mb-3 rounded-xl border px-3 py-2.5 text-xs font-medium text-center ${cardSurface}`}
+                  className={`break-inside-avoid mb-3 rounded-xl border px-3 py-2.5 text-sm font-medium text-center ${cardSurface}`}
                 >
                   {item.text || '流程节点'}
                 </div>

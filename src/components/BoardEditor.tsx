@@ -4302,9 +4302,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           if (e.touches.length === 2 && pinchRef.current) {
             const [t1, t2] = [e.touches[0], e.touches[1]];
             const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+            const p = pinchRef.current;
+            if (Math.abs(dist - p.dist) < 8) return;
             const midX = (t1.clientX + t2.clientX) / 2;
             const midY = (t1.clientY + t2.clientY) / 2;
-            const p = pinchRef.current;
             const nextZoom = Math.min(2.4, Math.max(0.25, p.zoom * (dist / p.dist)));
             const worldX = (p.midX - p.vpX) / p.zoom;
             const worldY = (p.midY - p.vpY) / p.zoom;
