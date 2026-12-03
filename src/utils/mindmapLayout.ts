@@ -2,7 +2,7 @@ import type { BoardItem, MindMapNodeItem } from '../types/board';
 
 const ROOT_H_GAP = 36;
 const BRANCH_H_GAP = 28;
-const V_GAP = 8;
+const V_GAP = 10;
 
 function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
   let px = 0;
@@ -10,13 +10,13 @@ function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
     const cp = ch.codePointAt(0) || 0;
     // CJK / fullwidth characters vs emoji/symbols vs uppercase ASCII vs lowercase/digits
     if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) {
-      px += fontSize * 1.01;
+      px += fontSize * 1.06;
     } else if (cp > 0x2000) {
-      px += fontSize * 1.15;
+      px += fontSize * 1.18;
     } else if (/[A-Z]/.test(ch)) {
-      px += fontSize * 0.7;
+      px += fontSize * 0.72;
     } else {
-      px += fontSize * 0.58;
+      px += fontSize * 0.6;
     }
   }
   return px * boldScale;
@@ -25,13 +25,13 @@ function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
 export function estimateNodeWidth(node: MindMapNodeItem): number {
   const isRoot = node.parentId === null;
   const fontSize = isRoot ? 17 : node.fontSize || 15;
-  const boldScale = isRoot || node.bold ? 1.06 : 1.0;
+  const boldScale = isRoot || node.bold ? 1.08 : 1.04;
   let text = node.text || (node.link ? node.link.replace(/^https?:\/\//i, '').split('/')[0] : '空白节点');
   if (node.emoji) text = node.emoji + ' ' + text;
   const lines = text.split('\n');
   const maxLinePx = Math.max(...lines.map((l) => measureLinePx(l, fontSize, boldScale)), 32);
-  // Root has px-5 (40px) + 3px border + safety; branch has px-2.5 (20px) + 4px safety
-  const pad = isRoot ? 52 : 24;
+  // Root has px-5 (40px) + 3px border + 13px safety; branch has px-2.5 (20px) + 12px safety
+  const pad = isRoot ? 56 : 32;
   let w = Math.ceil(maxLinePx + pad);
 
   // Tags / priority chips add horizontal footprint.
