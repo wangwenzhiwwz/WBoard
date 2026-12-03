@@ -188,6 +188,15 @@ export interface FlowItem extends BaseBoardItem {
   filled?: boolean;
 }
 
+export interface CodeBlockItem extends BaseBoardItem {
+  type: 'code';
+  code: string;
+  language: string;
+  title?: string;
+  showLineNumbers?: boolean;
+  wrapLines?: boolean;
+}
+
 export type BoardItem =
   | MindMapNodeItem
   | StickyNoteItem
@@ -195,6 +204,7 @@ export type BoardItem =
   | ListItem
   | TableItem
   | FlowItem
+  | CodeBlockItem
   | ImageItem
   | VideoItem
   | LinkItem;
@@ -256,6 +266,7 @@ export type ToolType =
   | 'list'
   | 'table'
   | 'flow'
+  | 'code'
   | 'text'
   | 'image'
   | 'video'

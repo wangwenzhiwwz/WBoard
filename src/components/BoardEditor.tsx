@@ -38,12 +38,14 @@ import {
   ListTodo,
   Table2,
   Workflow,
+  Code2,
   Map as MapIcon,
   GripHorizontal,
 } from 'lucide-react';
 import type {
   Board,
   BoardItem,
+  CodeBlockItem,
   Connector,
   FlowItem,
   ListCardColor,
@@ -107,6 +109,7 @@ import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
 import { TableCard, computeAdaptiveTableWidth } from './editor/TableCard';
+import { CodeBlockCard } from './editor/CodeBlockCard';
 import { FlowNode } from './editor/FlowNode';
 import type { FlowDirection } from './editor/FlowNode';
 import { ImageCropOverlay } from './editor/ImageCropOverlay';
@@ -524,6 +527,7 @@ function estimateItemHeight(item: BoardItem): number {
   if (item.type === 'mindmap') return estimateNodeHeight(item);
   if (item.type === 'list') return Math.max(100, 82 + item.entries.length * 32);
   if (item.type === 'table') return Math.max(120, 68 + item.rows.length * 36);
+  if (item.type === 'code') return Math.max(120, 56 + (item.code || '').split('\n').length * 20);
   return item.height || 48;
 }
 
@@ -1402,6 +1406,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               summaryLines.push(`| ${row.map(() => '---').join(' | ')} |`);
             }
           });
+        } else if (item.type === 'code') {
+          summaryLines.push(`\`\`\`${item.language || ''}\n${item.code}\n\`\`\``);
         } else if (item.type === 'link' || item.type === 'video') {
           summaryLines.push(item.url);
         } else if (item.type === 'image') {
@@ -1479,6 +1485,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         ? 'tbl'
         : t === 'flow'
         ? 'flw'
+        : t === 'code'
+        ? 'code'
         : t === 'image'
         ? 'img'
         : t === 'video'
@@ -1694,6 +1702,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         else if (k === 'k') setTool('list');
         else if (k === 'g') setTool('table');
         else if (k === 'r') setTool('flow');
+        else if (k === 'd') setTool('code');
         else if (k === 't') setTool('text');
         else if (k === 'l') setTool('link');
         else if (k === 'c') setTool('connector');
@@ -2111,6 +2120,30 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         return;
       }
 
+      // Paste fenced Markdown code block (```lang ... ```)
+      const fencedMatch = text.trim().match(/^```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)\r?\n```$/);
+      if (fencedMatch) {
+        e.preventDefault();
+        const lang = (fencedMatch[1] || 'typescript').toLowerCase();
+        const codeText = fencedMatch[2];
+        const center = getCanvasCenter();
+        const newCode: CodeBlockItem = {
+          id: generateId('code'),
+          type: 'code',
+          x: Math.round(center.x - 240),
+          y: Math.round(center.y - 90),
+          width: 480,
+          code: codeText,
+          language: lang === 'ts' ? 'typescript' : lang === 'js' ? 'javascript' : lang === 'py' ? 'python' : lang === 'sh' ? 'bash' : lang,
+          showLineNumbers: true,
+          wrapLines: false,
+        };
+        commitChange([...boardRef.current.items, newCode]);
+        setSelectedId(newCode.id);
+        onNotify?.('已粘贴代码块', 'success');
+        return;
+      }
+
       const curBoard = boardRef.current;
       const targetMind =
         selectedIds.length === 1
@@ -2363,6 +2396,25 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       };
       commitChange([...board.items, newFlow]);
       setSelectedId(newFlow.id);
+      setTool('select');
+      return;
+    }
+
+    if (tool === 'code') {
+      e.preventDefault();
+      const newCode: CodeBlockItem = {
+        id: generateId('code'),
+        type: 'code',
+        x: Math.round(pos.x - 240),
+        y: Math.round(pos.y - 80),
+        width: 480,
+        code: '',
+        language: 'typescript',
+        showLineNumbers: true,
+        wrapLines: false,
+      };
+      commitChange([...board.items, newCode]);
+      setSelectedId(newCode.id);
       setTool('select');
       return;
     }
@@ -2834,7 +2886,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : Math.round(nextW * (9 / 16));
               return { ...item, width: nextW, height: nextH };
             }
-            const minW = item.type === 'table' ? 240 : item.type === 'flow' || item.type === 'image' ? 80 : 150;
+            const minW =
+              item.type === 'code'
+                ? 260
+                : item.type === 'table'
+                ? 240
+                : item.type === 'flow' || item.type === 'image'
+                ? 80
+                : 150;
             const nextW = Math.max(minW, Math.round((d.origW || 200) + dx));
             if ('height' in item && typeof item.height === 'number') {
               const minH = item.type === 'flow' || item.type === 'image' ? 48 : 110;
@@ -3792,6 +3851,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             { id: 'list', icon: ListTodo, label: '列表清单 (K)' },
             { id: 'table', icon: Table2, label: '表格 (G)' },
             { id: 'flow', icon: Workflow, label: '流程图 (R)' },
+            { id: 'code', icon: Code2, label: '代码块 (D)' },
             { id: 'text', icon: Type, label: '快速文字 (T / 双击画布)' },
             { id: 'image', icon: ImageIcon, label: '插入图片 (支持拖入/粘贴)' },
             { id: 'video', icon: Video, label: '插入视频 / YouTube' },
@@ -3834,6 +3894,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           {tool === 'list' && '点击画布任意位置创建列表清单'}
           {tool === 'table' && '点击画布任意位置创建表格'}
           {tool === 'flow' && '点击画布任意位置创建流程图节点'}
+          {tool === 'code' && '点击画布任意位置创建代码块'}
           {tool === 'text' && '点击画布任意位置快速输入文字'}
           {tool === 'hand' && '按住拖拽以平移画布'}
           {tool === 'connector' &&
@@ -5426,6 +5487,42 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             if (item.type === 'table') {
               return (
                 <TableCard
+                  key={item.id}
+                  item={item}
+                  isSelected={isSelected}
+                  isConnSource={isConnSource}
+                  isDark={isDark}
+                  onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onResizePointerDown={(e) => {
+                    preDragSnapshotRef.current = {
+                      items: board.items,
+                      connectors: board.connectors,
+                    };
+                    dragRef.current = {
+                      kind: 'resize',
+                      itemId: item.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: item.x,
+                      origY: item.y,
+                      origW: item.width,
+                    };
+                  }}
+                  onUpdateItem={(updated, commit) => {
+                    const nextItems = board.items.map((i) =>
+                      i.id === item.id ? updated : i
+                    );
+                    if (commit) commitChange(nextItems);
+                    else onUpdateBoard({ ...board, items: nextItems });
+                  }}
+                />
+              );
+            }
+
+            // 9. CODE BLOCK CARD
+            if (item.type === 'code') {
+              return (
+                <CodeBlockCard
                   key={item.id}
                   item={item}
                   isSelected={isSelected}

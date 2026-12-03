@@ -46,6 +46,7 @@ import {
   STICKY_COLORS,
 } from '../../utils/theme';
 import { computeAdaptiveTableWidth } from './TableCard';
+import { CODE_LANGUAGES } from './CodeBlockCard';
 
 interface FloatingToolbarProps {
   board: Board;
@@ -1542,6 +1543,74 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             }`}
           >
             {selectedItem.filled ? '实心' : '浅色'}
+          </button>
+        </>
+      )}
+
+      {selectedItem.type === 'code' && (
+        <>
+          <select
+            value={selectedItem.language || 'typescript'}
+            onChange={(e) =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'code'
+                    ? { ...i, language: e.target.value }
+                    : i
+                )
+              )
+            }
+            className="px-2 py-1 rounded bg-transparent hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs cursor-pointer focus:outline-none"
+          >
+            {CODE_LANGUAGES.map((lang) => (
+              <option
+                key={lang.id}
+                value={lang.id}
+                className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                {lang.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={() =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'code'
+                    ? { ...i, showLineNumbers: i.showLineNumbers === false }
+                    : i
+                )
+              )
+            }
+            title="切换行号"
+            className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
+              selectedItem.showLineNumbers !== false
+                ? 'bg-sky-500 text-white'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            行号
+          </button>
+
+          <button
+            onClick={() =>
+              onCommitChange(
+                board.items.map((i) =>
+                  i.id === selectedItem.id && i.type === 'code'
+                    ? { ...i, wrapLines: !i.wrapLines }
+                    : i
+                )
+              )
+            }
+            title="切换自动换行"
+            className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
+              selectedItem.wrapLines
+                ? 'bg-sky-500 text-white'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            换行
           </button>
         </>
       )}

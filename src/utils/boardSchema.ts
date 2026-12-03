@@ -5,6 +5,7 @@ import type {
   Connector,
   FlowItem,
   FlowShape,
+  CodeBlockItem,
   ImageItem,
   LinkItem,
   ListCardColor,
@@ -277,6 +278,21 @@ export function normalizeItem(raw: unknown, index = 0): BoardItem | null {
         text: str(raw.text, '流程节点'),
         color,
         filled: flag(raw.filled, false),
+      };
+      return item;
+    }
+    case 'code': {
+      const item: CodeBlockItem = {
+        id,
+        type: 'code',
+        x,
+        y,
+        width: Math.max(260, width),
+        code: typeof raw.code === 'string' ? raw.code : '',
+        language: typeof raw.language === 'string' && raw.language ? raw.language : 'typescript',
+        ...(typeof raw.title === 'string' && raw.title ? { title: raw.title } : {}),
+        showLineNumbers: raw.showLineNumbers !== false,
+        wrapLines: flag(raw.wrapLines, false),
       };
       return item;
     }
