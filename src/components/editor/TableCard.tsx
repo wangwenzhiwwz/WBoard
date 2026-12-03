@@ -58,6 +58,92 @@ export function computeAdaptiveTableWidth(rows: string[][]): number {
   return Math.min(1280, Math.max(240, sum + 2));
 }
 
+const CELL_LINK_TOKEN_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+
+function hasCellLinks(text: string): boolean {
+  if (!text) return false;
+  CELL_LINK_TOKEN_RE.lastIndex = 0;
+  return CELL_LINK_TOKEN_RE.test(text);
+}
+
+function renderCellWithLinks(text: string, isDark: boolean): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  CELL_LINK_TOKEN_RE.lastIndex = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = CELL_LINK_TOKEN_RE.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    if (match[1] && match[2]) {
+      const label = match[1];
+      const href = match[2];
+      nodes.push(
+        <a
+          key={keyIdx++}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          title={href}
+          className={`underline underline-offset-2 decoration-1 cursor-pointer transition-colors ${
+            isDark
+              ? 'text-[#529cca] decoration-[#529cca]/60 hover:text-[#7ab8df]'
+              : 'text-[#2383e2] decoration-[#2383e2]/55 hover:text-[#1a6bc4]'
+          }`}
+        >
+          {label}
+        </a>
+      );
+    } else if (match[3]) {
+      let rawUrl = match[3];
+      let trailing = '';
+      while (/[.,;:!?)\]]$/.test(rawUrl)) {
+        const lastCh = rawUrl[rawUrl.length - 1];
+        if (lastCh === ')' && (rawUrl.match(/\(/g)?.length || 0) >= (rawUrl.match(/\)/g)?.length || 0)) {
+          break;
+        }
+        trailing = lastCh + trailing;
+        rawUrl = rawUrl.slice(0, -1);
+      }
+      const href = rawUrl.startsWith('www.') ? `https://${rawUrl}` : rawUrl;
+      nodes.push(
+        <a
+          key={keyIdx++}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          title={href}
+          className={`underline underline-offset-2 decoration-1 cursor-pointer transition-colors ${
+            isDark
+              ? 'text-[#529cca] decoration-[#529cca]/60 hover:text-[#7ab8df]'
+              : 'text-[#2383e2] decoration-[#2383e2]/55 hover:text-[#1a6bc4]'
+          }`}
+        >
+          {rawUrl}
+        </a>
+      );
+      if (trailing) {
+        nodes.push(trailing);
+      }
+    }
+
+    lastIndex = CELL_LINK_TOKEN_RE.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+}
+
 interface TableCardProps {
   item: TableItem;
   isSelected: boolean;
@@ -121,7 +207,7 @@ export const TableCard: React.FC<TableCardProps> = ({
 
   useEffect(() => {
     cellRefs.current.forEach((el) => syncTextareaHeight(el));
-  }, [item.rows, item.width, item.colWidths]);
+  }, [item.rows, item.width, item.colWidths, activeCell]);
 
   useEffect(() => {
     if (!focusCell) return;
@@ -681,6 +767,18 @@ export const TableCard: React.FC<TableCardProps> = ({
                           isLastRow && isFirstCol ? 'rounded-bl-[7px]' : ''
                         } ${isLastRow && isLastCol ? 'rounded-br-[7px]' : ''}`}
                       >
+                        {!isFocused && hasCellLinks(val) && (
+                          <div
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => setFocusCell({ r: rIdx, c: cIdx })}
+                            className={`w-full min-h-[32px] px-2.5 py-[6px] text-[13px] leading-[1.45] whitespace-pre-wrap break-words cursor-text ${
+                              isHeaderRow ? 'font-medium' : 'font-normal'
+                            }`}
+                          >
+                            {renderCellWithLinks(val, isDark)}
+                          </div>
+                        )}
+
                         <textarea
                           ref={(el) => {
                             const k = cellKey(rIdx, cIdx);
@@ -712,6 +810,10 @@ export const TableCard: React.FC<TableCardProps> = ({
                               : undefined
                           }
                           className={`w-full min-h-[32px] block resize-none overflow-hidden bg-transparent px-2.5 py-[6px] text-[13px] leading-[1.45] focus:outline-none placeholder:opacity-35 ${
+                            !isFocused && hasCellLinks(val)
+                              ? 'absolute inset-0 opacity-0 pointer-events-none'
+                              : ''
+                          } ${
                             isFocused
                               ? isDark
                                 ? 'bg-[#2383e2]/[0.08]'
