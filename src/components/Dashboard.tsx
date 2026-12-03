@@ -1142,7 +1142,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <div className="h-40 border-b border-slate-100 dark:border-slate-800 relative overflow-hidden bg-slate-50 dark:bg-slate-800/60">
                         <BoardThumbnail board={previewBoard} />
                         <div
-                          className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition"
+                          className="absolute top-3 right-3 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
@@ -1243,7 +1243,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             className={`absolute top-3 right-3 p-1.5 rounded-lg backdrop-blur-md transition cursor-pointer ${
                               board.starred
                                 ? 'bg-amber-50/90 text-amber-500 shadow-xs'
-                                : 'bg-white/80 dark:bg-slate-900/80 text-slate-400 dark:text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-500 hover:bg-amber-50/90'
+                                : 'bg-white/85 dark:bg-slate-900/85 text-slate-400 dark:text-slate-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:text-amber-500 hover:bg-amber-50/90'
                             }`}
                           >
                             <Star

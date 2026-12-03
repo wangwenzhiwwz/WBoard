@@ -108,3 +108,17 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.55);
 }
+
+/* Touch-screen UX: remove 300ms tap delay and keep hover-gated controls accessible */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .touch-target-visible {
+    opacity: 1 !important;
+  }
+}

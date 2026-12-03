@@ -4053,7 +4053,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
       {/* Left Floating Tool Dock (bottom horizontal bar on mobile, left vertical dock on md+) */}
       {!showMobileWaterfall && (
-      <aside className="glass-dark absolute left-3 right-3 bottom-3 md:left-3 md:right-auto md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 rounded-xl p-1 flex flex-row md:flex-col gap-0.5 overflow-x-auto md:overflow-visible justify-between md:justify-start">
+      <aside className="glass-dark absolute left-3 right-3 bottom-3 md:left-3 md:right-auto md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 rounded-2xl md:rounded-xl p-1.5 md:p-1 flex flex-row md:flex-col gap-1 md:gap-0.5 overflow-x-auto md:overflow-visible justify-between md:justify-start">
         {(
           [
             { id: 'select', icon: MousePointer2, label: '选择 (V)' },
@@ -4086,7 +4086,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 }
               }}
               title={t.label}
-              className={`p-2 rounded-lg transition cursor-pointer relative group ${
+              className={`p-2.5 md:p-2 shrink-0 rounded-xl md:rounded-lg transition cursor-pointer relative group ${
                 active
                   ? 'bg-violet-600 text-white shadow-xs'
                   : 'text-slate-300 hover:bg-white/10 hover:text-white'

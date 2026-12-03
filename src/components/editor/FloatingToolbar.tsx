@@ -322,7 +322,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
         top: toolbarTop,
         transform: 'translateX(-50%)',
       }}
-      className="glass-light absolute z-40 flex items-center gap-1.5 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)]"
+      className="glass-light absolute z-40 flex items-center gap-1.5 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)] overflow-x-auto sm:overflow-visible"
     >
       {selectedItem.type === 'mindmap' && (
         <>

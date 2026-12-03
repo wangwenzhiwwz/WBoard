@@ -221,9 +221,9 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                     type="button"
                     onClick={() => onDeleteItem(item.id)}
                     aria-label="删除"
-                    className="absolute top-2 right-2 p-1 rounded-lg opacity-50 hover:opacity-100 hover:bg-black/10 transition"
+                    className="absolute top-1.5 right-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl opacity-65 active:opacity-100 hover:bg-black/10 transition"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                   <textarea
                     value={item.text}
@@ -520,9 +520,9 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
       )}
 
       {/* Mobile Floating "+" Quick-Add FAB */}
-      <div className="fixed right-4 bottom-5 z-30 flex flex-col items-end gap-2">
+      <div className="fixed right-4 bottom-5 pb-[env(safe-area-inset-bottom)] z-30 flex flex-col items-end gap-2.5">
         {addMenuOpen && (
-          <div className="glass-light rounded-2xl p-2 shadow-xl border border-slate-200/70 dark:border-white/15 grid grid-cols-2 gap-1.5 w-52">
+          <div className="glass-light rounded-2xl p-2.5 shadow-xl border border-slate-200/70 dark:border-white/15 grid grid-cols-2 gap-2 w-60">
             {(
               [
                 { id: 'sticky', label: '便签', icon: StickyNote },
@@ -543,9 +543,9 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
                     setAddMenuOpen(false);
                     onQuickAdd(btn.id);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 transition"
+                  className="flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 active:bg-slate-900/10 hover:bg-slate-900/5 dark:hover:bg-white/10 transition"
                 >
-                  <Icon className="w-3.5 h-3.5 text-violet-500" />
+                  <Icon className="w-4 h-4 text-violet-500" />
                   <span>{btn.label}</span>
                 </button>
               );
@@ -556,9 +556,9 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
           type="button"
           onClick={() => setAddMenuOpen((v) => !v)}
           aria-label="添加内容"
-          className="w-12 h-12 rounded-full bg-violet-600 hover:bg-violet-500 text-white shadow-lg flex items-center justify-center transition active:scale-95"
+          className="w-14 h-14 rounded-full bg-violet-600 hover:bg-violet-500 text-white shadow-lg flex items-center justify-center transition active:scale-95"
         >
-          {addMenuOpen ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+          {addMenuOpen ? <X className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
         </button>
       </div>
     </div>
