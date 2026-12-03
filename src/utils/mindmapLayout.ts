@@ -1,7 +1,8 @@
 import type { BoardItem, MindMapNodeItem } from '../types/board';
 
-const H_GAP = 48;
-const V_GAP = 10;
+const ROOT_H_GAP = 36;
+const BRANCH_H_GAP = 28;
+const V_GAP = 8;
 
 function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
   let px = 0;
@@ -9,13 +10,13 @@ function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
     const cp = ch.codePointAt(0) || 0;
     // CJK / fullwidth characters vs emoji/symbols vs uppercase ASCII vs lowercase/digits
     if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) {
-      px += fontSize * 1.06;
+      px += fontSize * 1.01;
     } else if (cp > 0x2000) {
-      px += fontSize * 1.18;
+      px += fontSize * 1.15;
     } else if (/[A-Z]/.test(ch)) {
-      px += fontSize * 0.72;
+      px += fontSize * 0.7;
     } else {
-      px += fontSize * 0.6;
+      px += fontSize * 0.58;
     }
   }
   return px * boldScale;
@@ -24,13 +25,13 @@ function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
 export function estimateNodeWidth(node: MindMapNodeItem): number {
   const isRoot = node.parentId === null;
   const fontSize = isRoot ? 17 : node.fontSize || 15;
-  const boldScale = isRoot || node.bold ? 1.08 : 1.04;
+  const boldScale = isRoot || node.bold ? 1.06 : 1.0;
   let text = node.text || (node.link ? node.link.replace(/^https?:\/\//i, '').split('/')[0] : '空白节点');
   if (node.emoji) text = node.emoji + ' ' + text;
   const lines = text.split('\n');
   const maxLinePx = Math.max(...lines.map((l) => measureLinePx(l, fontSize, boldScale)), 32);
-  // Root has px-5 (40px) + 3px border + 13px safety; branch has px-2.5 (20px) + 12px safety
-  const pad = isRoot ? 56 : 32;
+  // Root has px-5 (40px) + 3px border + safety; branch has px-2.5 (20px) + 4px safety
+  const pad = isRoot ? 52 : 24;
   let w = Math.ceil(maxLinePx + pad);
 
   // Tags / priority chips add horizontal footprint.
@@ -181,7 +182,7 @@ export function autoLayoutMindMap(items: BoardItem[], targetRootId?: string): Bo
         const subH = getSubtreeHeight(child, nextPath);
         const childCenterY = currentTop + subH / 2;
         const childX =
-          sideDir === 'right' ? x + nodeW + H_GAP : x - childW - H_GAP;
+          sideDir === 'right' ? x + nodeW + BRANCH_H_GAP : x - childW - BRANCH_H_GAP;
         layoutSubtree(child, childX, childCenterY, sideDir, nextPath);
         currentTop += subH + V_GAP;
       }
@@ -226,8 +227,8 @@ export function autoLayoutMindMap(items: BoardItem[], targetRootId?: string): Bo
         const childCenterY = currentTop + subH / 2;
         const childX =
           dir === 'right'
-            ? root.x + rootW + H_GAP
-            : root.x - childW - H_GAP;
+            ? root.x + rootW + ROOT_H_GAP
+            : root.x - childW - ROOT_H_GAP;
         layoutSubtree(child, childX, childCenterY, dir, rootPath);
         currentTop += subH + V_GAP;
       }
