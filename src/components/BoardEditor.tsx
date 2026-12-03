@@ -39,6 +39,7 @@ import {
   Table2,
   Workflow,
   Code2,
+  Copy,
   Map as MapIcon,
   GripHorizontal,
 } from 'lucide-react';
@@ -2120,27 +2121,49 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         return;
       }
 
-      // Paste fenced Markdown code block (```lang ... ```)
-      const fencedMatch = text.trim().match(/^```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)\r?\n```$/);
-      if (fencedMatch) {
+      // Paste one or multiple fenced Markdown code blocks (```lang ... ```)
+      const trimmedPaste = text.trim();
+      const fencedRe = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)\r?\n```/g;
+      const fencedMatches = Array.from(trimmedPaste.matchAll(fencedRe));
+      const onlyFencedContent =
+        fencedMatches.length > 0 &&
+        trimmedPaste.replace(fencedRe, '').trim().length === 0;
+      if (onlyFencedContent) {
         e.preventDefault();
-        const lang = (fencedMatch[1] || 'typescript').toLowerCase();
-        const codeText = fencedMatch[2];
         const center = getCanvasCenter();
-        const newCode: CodeBlockItem = {
-          id: generateId('code'),
-          type: 'code',
-          x: Math.round(center.x - 240),
-          y: Math.round(center.y - 90),
-          width: 480,
-          code: codeText,
-          language: lang === 'ts' ? 'typescript' : lang === 'js' ? 'javascript' : lang === 'py' ? 'python' : lang === 'sh' ? 'bash' : lang,
-          showLineNumbers: true,
-          wrapLines: false,
+        const normalizeLang = (rawLang: string) => {
+          const l = (rawLang || 'typescript').toLowerCase();
+          if (l === 'ts') return 'typescript';
+          if (l === 'js') return 'javascript';
+          if (l === 'py') return 'python';
+          if (l === 'sh' || l === 'shell') return 'bash';
+          return l;
         };
-        commitChange([...boardRef.current.items, newCode]);
-        setSelectedId(newCode.id);
-        onNotify?.('已粘贴代码块', 'success');
+        let cursorY = Math.round(center.y - 90);
+        const createdCodes: CodeBlockItem[] = fencedMatches.map((m) => {
+          const codeText = m[2];
+          const item: CodeBlockItem = {
+            id: generateId('code'),
+            type: 'code',
+            x: Math.round(center.x - 240),
+            y: cursorY,
+            width: 480,
+            code: codeText,
+            language: normalizeLang(m[1]),
+            showLineNumbers: true,
+            wrapLines: false,
+          };
+          cursorY += Math.max(140, 72 + codeText.split('\n').length * 20);
+          return item;
+        });
+        commitChange([...boardRef.current.items, ...createdCodes]);
+        setSelectedIds(createdCodes.map((c) => c.id));
+        onNotify?.(
+          createdCodes.length > 1
+            ? `已粘贴 ${createdCodes.length} 个代码块`
+            : '已粘贴代码块',
+          'success'
+        );
         return;
       }
 
@@ -3580,6 +3603,40 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 快速连线
               </button>
             )}
+
+            <button
+              onClick={() => copySelection(false)}
+              title="复制选中的全部元素 (Ctrl+C)"
+              className="px-2 py-1 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              复制
+            </button>
+
+            {(() => {
+              const selectedCodeItems = board.items
+                .filter((i): i is CodeBlockItem => i.type === 'code' && selectedIds.includes(i.id))
+                .sort((a, b) => (Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x));
+              if (selectedCodeItems.length < 2) return null;
+              return (
+                <button
+                  onClick={() => {
+                    const combined = selectedCodeItems
+                      .map((c) => (c.title?.trim() ? `// ${c.title.trim()}\n${c.code}` : c.code))
+                      .join('\n\n');
+                    navigator.clipboard?.writeText(combined).then(
+                      () => onNotify?.(`已合并复制 ${selectedCodeItems.length} 个代码块内容`, 'success'),
+                      () => onNotify?.('剪贴板写入失败，请使用 Ctrl+C', 'info')
+                    );
+                  }}
+                  title="将选中的多个代码块内容合并复制到剪贴板"
+                  className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-200 flex items-center gap-1 cursor-pointer"
+                >
+                  <Code2 className="w-3.5 h-3.5" />
+                  复制全部代码 ({selectedCodeItems.length})
+                </button>
+              );
+            })()}
 
             <button
               onClick={() => deleteItems(selectedIds)}
