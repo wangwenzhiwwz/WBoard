@@ -865,7 +865,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           }}
         >
           <aside
-            className="w-[280px] max-w-[84vw] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-slate-700 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="w-full sm:w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-slate-700 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {sidebarContent}
