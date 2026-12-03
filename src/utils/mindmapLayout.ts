@@ -75,9 +75,9 @@ export function estimateNodeWidth(node: MindMapNodeItem): number {
 export function estimateNodeHeight(node: MindMapNodeItem): number {
   const isRoot = node.parentId === null;
   const w = estimateNodeWidth(node);
-  const innerW = Math.max(32, w - (isRoot ? 48 : 22));
+  const innerW = Math.max(32, w - (isRoot ? 44 : 20));
   const fontSize = isRoot ? 17 : node.fontSize || 15;
-  const boldScale = isRoot || node.bold ? 1.08 : 1.04;
+  const boldScale = isRoot || node.bold ? 1.08 : 1.0;
   let text = node.text || (node.link ? node.link.replace(/^https?:\/\//i, '').split('/')[0] : ' ');
   if (node.emoji) text = node.emoji + ' ' + text;
   const paragraphs = text.split('\n');
@@ -85,11 +85,11 @@ export function estimateNodeHeight(node: MindMapNodeItem): number {
   let lines = 0;
   for (const p of paragraphs) {
     const pPx = measureLinePx(p, fontSize, boldScale);
-    lines += Math.max(1, Math.ceil(pPx / innerW));
+    lines += Math.max(1, Math.ceil(Math.max(0, pPx - 0.5) / innerW));
   }
 
   let h = isRoot
-    ? 48 + Math.max(0, lines - 1) * 24
+    ? 46 + Math.max(0, lines - 1) * 24
     : 30 + Math.max(0, lines - 1) * 22;
 
   if (node.tags && node.tags.length > 0) {
