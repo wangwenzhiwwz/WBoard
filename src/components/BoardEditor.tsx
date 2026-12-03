@@ -3568,11 +3568,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       {/* Top Floating Header */}
       <header className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         {/* Left: Back + Brand + Title */}
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 glass-light rounded-2xl px-2 sm:px-3 py-1.5 min-w-0">
+        <div className="pointer-events-auto h-11 flex items-center gap-1.5 sm:gap-2 glass-light rounded-2xl px-2 sm:px-3 min-w-0">
           <button
             onClick={onBack}
             title={isTemplateMode ? '保存并返回模板中心' : '返回画板管理'}
-            className="p-1.5 sm:p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
+            className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -3624,7 +3624,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 titleEditCancelledRef.current = false;
                 setEditingTitle(true);
               }}
-              className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 max-w-[130px] sm:max-w-[200px] truncate cursor-pointer"
+              className="h-8 px-2 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 max-w-[130px] sm:max-w-[200px] truncate cursor-pointer flex items-center"
             >
               {board.title}
             </button>
@@ -3636,7 +3636,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 onUpdateBoard({ ...board, starred: !board.starred, updatedAt: Date.now() })
               }
               title={board.starred ? '取消星标' : '加星标'}
-              className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              className={`w-8 h-8 flex items-center justify-center rounded-xl transition cursor-pointer shrink-0 ${
                 board.starred
                   ? 'text-amber-500 bg-amber-50'
                   : 'text-slate-400 dark:text-slate-500 hover:text-amber-500 hover:bg-slate-100 dark:bg-slate-800'
@@ -3780,13 +3780,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         {/* Right: Actions + Export Menu */}
         <div
           ref={headerMenusRef}
-          className="pointer-events-auto relative flex items-center gap-1 sm:gap-1.5 glass-light rounded-2xl px-2 sm:px-2.5 py-1.5 shrink-0"
+          className="pointer-events-auto relative h-11 flex items-center gap-1 sm:gap-1.5 glass-light rounded-2xl px-2 sm:px-2.5 shrink-0"
         >
           <button
             onClick={handleUndo}
             disabled={history.length === 0}
             title="撤销 (Ctrl+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : ''} p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -3794,7 +3794,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             title="重做 (Ctrl+Shift+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : ''} p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -3802,7 +3802,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => commitChange(autoLayoutMindMap(board.items))}
             title="一键自动对齐思维导图"
-            className="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium items-center gap-1.5 transition cursor-pointer"
+            className="hidden sm:flex h-8 px-2.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium items-center gap-1.5 transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>整理导图</span>
@@ -3815,7 +3815,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 setThemeMenuOpen((v) => !v);
               }}
               title="导图主题与分支样式"
-              className="px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+              className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span className="hidden sm:inline">主题</span>
@@ -3881,11 +3881,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           </div>
 
           {isMobile && (
-            <div className="inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 shrink-0">
+            <div className="h-8 inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileViewMode('waterfall')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-medium whitespace-nowrap flex items-center transition ${
                   mobileViewMode === 'waterfall'
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-500 dark:text-slate-400'
@@ -3896,7 +3896,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileViewMode('canvas')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-medium whitespace-nowrap flex items-center transition ${
                   mobileViewMode === 'canvas'
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-500 dark:text-slate-400'
@@ -3914,7 +3914,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 setExportMenuOpen((v) => !v);
               }}
               title="导出画板"
-              className="px-2 sm:px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2 sm:px-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">导出</span>
@@ -3985,7 +3985,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => setShowHelp(true)}
             title="快捷键说明 (?)"
-            className="hidden sm:inline-flex p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
+            className="hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
