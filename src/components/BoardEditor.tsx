@@ -1270,47 +1270,63 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           });
         }
       } else if (mode === 'tidy' || mode === 'grid16x9') {
-        const sorted = [...selectedItemsList].sort((a, b) =>
-          Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x
-        );
-        const startX = Math.min(...sorted.map((i) => i.x));
-        const startY = Math.min(...sorted.map((i) => i.y));
-        const cols = sorted.length <= 3 ? sorted.length : Math.ceil(Math.sqrt(sorted.length));
+        const byTop = [...selectedItemsList].sort((a, b) => a.y - b.y);
+        const startX = Math.min(...byTop.map((i) => i.x));
+        const startY = Math.min(...byTop.map((i) => i.y));
         const gap = 20;
-        const allImages = sorted.every((i) => i.type === 'image');
+        const allImages = byTop.every((i) => i.type === 'image');
         const uniformImgW =
           mode === 'grid16x9'
             ? 416
             : allImages
-            ? Math.round(sorted.reduce((s, i) => s + i.width, 0) / sorted.length)
+            ? Math.round(byTop.reduce((s, i) => s + i.width, 0) / byTop.length)
             : 0;
-        let curX = startX;
-        let curY = startY;
-        let rowMaxH = 0;
 
-        sorted.forEach((item, idx) => {
-          if (idx > 0 && idx % cols === 0) {
-            curX = startX;
-            curY += rowMaxH + gap;
-            rowMaxH = 0;
+        // Preserve each existing row's item count by grouping vertically overlapping items
+        const rows: BoardItem[][] = [];
+        let rowTop = 0;
+        let rowBottom = 0;
+        for (const item of byTop) {
+          const itemH = getH(item);
+          if (rows.length === 0) {
+            rows.push([item]);
+            rowTop = item.y;
+            rowBottom = item.y + itemH;
+          } else if (item.y < rowBottom - 16 || Math.abs(item.y - rowTop) <= 60) {
+            rows[rows.length - 1].push(item);
+            rowBottom = Math.max(rowBottom, item.y + itemH);
+          } else {
+            rows.push([item]);
+            rowTop = item.y;
+            rowBottom = item.y + itemH;
           }
-          let nextW = item.width;
-          let nextH = getH(item);
-          if (allImages && item.type === 'image') {
-            nextW = uniformImgW;
-            nextH =
-              mode === 'grid16x9'
-                ? 234
-                : Math.max(48, Math.round((item.height / Math.max(1, item.width)) * nextW));
+        }
+
+        let curY = startY;
+        for (const row of rows) {
+          row.sort((a, b) => a.x - b.x);
+          let curX = startX;
+          let rowMaxH = 0;
+          for (const item of row) {
+            let nextW = item.width;
+            let nextH = getH(item);
+            if (allImages && item.type === 'image') {
+              nextW = uniformImgW;
+              nextH =
+                mode === 'grid16x9'
+                  ? 234
+                  : Math.max(48, Math.round((item.height / Math.max(1, item.width)) * nextW));
+            }
+            posMap.set(item.id, {
+              x: Math.round(curX),
+              y: Math.round(curY),
+              ...(allImages ? { width: nextW, height: nextH } : {}),
+            });
+            curX += nextW + gap;
+            rowMaxH = Math.max(rowMaxH, nextH);
           }
-          posMap.set(item.id, {
-            x: Math.round(curX),
-            y: Math.round(curY),
-            ...(allImages ? { width: nextW, height: nextH } : {}),
-          });
-          curX += nextW + gap;
-          rowMaxH = Math.max(rowMaxH, nextH);
-        });
+          curY += rowMaxH + gap;
+        }
       }
 
       commitChange(
