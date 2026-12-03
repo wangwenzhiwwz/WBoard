@@ -108,6 +108,7 @@ import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
 import { TableCard } from './editor/TableCard';
 import { FlowNode } from './editor/FlowNode';
 import type { FlowDirection } from './editor/FlowNode';
+import { ImageCropOverlay } from './editor/ImageCropOverlay';
 import { StickyRichText } from './editor/StickyRichText';
 import { NotionNoteEditor } from './editor/NotionNoteEditor';
 import { FloatingToolbar } from './editor/FloatingToolbar';
@@ -630,6 +631,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBlockIndex, setEditingBlockIndex] = useState<number | null>(null);
+  const [croppingImageId, setCroppingImageId] = useState<string | null>(null);
+  const naturalImageDimsRef = useRef<Map<string, { w: number; h: number }>>(new Map());
   const [connectorSourceId, setConnectorSourceId] = useState<string | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
     startX: number;
@@ -2806,6 +2809,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : Math.round(nextW * (9 / 16));
               return { ...item, width: nextW, height: nextH };
             }
+            if (item.type === 'image') {
+              const origW = d.origW || 420;
+              const origH = d.origH || 300;
+              const nextW = Math.max(80, Math.round(origW + dx));
+              const ratio = origW > 0 ? origH / origW : 0.75;
+              const nextH = e.shiftKey
+                ? Math.max(48, Math.round(origH + dy))
+                : Math.max(48, Math.round(nextW * ratio));
+              return { ...item, width: nextW, height: nextH };
+            }
             const minW = item.type === 'table' ? 240 : item.type === 'flow' ? 80 : 150;
             const nextW = Math.max(minW, Math.round((d.origW || 200) + dx));
             if ('height' in item && typeof item.height === 'number') {
@@ -3696,7 +3709,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
       {/* Floating Follower Toolbar — hidden while dragging so it never covers
           the drop target the user is aiming at. */}
-      {!isDragging && (
+      {!isDragging && !croppingImageId && (
         <FloatingToolbar
           board={board}
           selectedItem={selectedItem}
@@ -3709,6 +3722,38 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           onAddMindMapChild={(parent) => addMindMapChild(parent)}
           onOpenMediaModal={(payload) => setMediaModal(payload)}
           onOpenLightbox={setLightboxUrl}
+          onStartCropImage={(id) => {
+            setEditingId(null);
+            setCroppingImageId(id);
+          }}
+          onFitImageAspect={(imgItem) => {
+            const dims = naturalImageDimsRef.current.get(imgItem.id);
+            const applyFit = (natW: number, natH: number) => {
+              const nextH = Math.max(48, Math.round(imgItem.width * (natH / natW)));
+              commitChange(
+                boardRef.current.items.map((i) =>
+                  i.id === imgItem.id && i.type === 'image'
+                    ? { ...i, crop: undefined, height: nextH }
+                    : i
+                )
+              );
+            };
+            if (dims && dims.w > 0 && dims.h > 0) {
+              applyFit(dims.w, dims.h);
+            } else {
+              const probe = new Image();
+              probe.onload = () => {
+                if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+                  naturalImageDimsRef.current.set(imgItem.id, {
+                    w: probe.naturalWidth,
+                    h: probe.naturalHeight,
+                  });
+                  applyFit(probe.naturalWidth, probe.naturalHeight);
+                }
+              };
+              probe.src = imgItem.url;
+            }
+          }}
           onDuplicateItem={duplicateItem}
           onDeleteItem={deleteItem}
           onDeleteConnector={(connId) => {
@@ -4831,6 +4876,27 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
             // 4. IMAGE CARD
             if (item.type === 'image') {
+              if (croppingImageId === item.id) {
+                return (
+                  <ImageCropOverlay
+                    key={item.id}
+                    item={item}
+                    zoom={board.viewport.zoom}
+                    onApply={(crop, nextHeight) => {
+                      commitChange(
+                        board.items.map((i) =>
+                          i.id === item.id && i.type === 'image'
+                            ? { ...i, crop, height: nextHeight }
+                            : i
+                        )
+                      );
+                      setCroppingImageId(null);
+                    }}
+                    onCancel={() => setCroppingImageId(null)}
+                  />
+                );
+              }
+
               return (
                 <div
                   key={item.id}
@@ -4849,12 +4915,66 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'shadow-md hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
-                  <img
-                    src={item.url}
-                    alt={item.caption || '图片'}
-                    className="w-full h-full object-contain"
-                    draggable={false}
-                  />
+                  {item.crop ? (
+                    <div className="relative w-full h-full overflow-hidden">
+                      <img
+                        src={item.url}
+                        alt={item.caption || '图片'}
+                        onLoad={(e) => {
+                          const img = e.currentTarget;
+                          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                            naturalImageDimsRef.current.set(item.id, {
+                              w: img.naturalWidth,
+                              h: img.naturalHeight,
+                            });
+                          }
+                        }}
+                        style={{
+                          position: 'absolute',
+                          maxWidth: 'none',
+                          maxHeight: 'none',
+                          width: `${100 / item.crop.w}%`,
+                          height: `${100 / item.crop.h}%`,
+                          left: `${(-item.crop.x / item.crop.w) * 100}%`,
+                          top: `${(-item.crop.y / item.crop.h) * 100}%`,
+                        }}
+                        className="object-fill pointer-events-none"
+                        draggable={false}
+                      />
+                    </div>
+                  ) : (
+                    <img
+                      src={item.url}
+                      alt={item.caption || '图片'}
+                      onLoad={(e) => {
+                        const img = e.currentTarget;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                          naturalImageDimsRef.current.set(item.id, {
+                            w: img.naturalWidth,
+                            h: img.naturalHeight,
+                          });
+                          if (!item.caption && item.width === 420 && item.height === 300) {
+                            const idealH = Math.max(
+                              80,
+                              Math.round(item.width * (img.naturalHeight / img.naturalWidth))
+                            );
+                            if (Math.abs(idealH - item.height) > 4) {
+                              onUpdateBoard({
+                                ...boardRef.current,
+                                items: boardRef.current.items.map((i) =>
+                                  i.id === item.id && i.type === 'image'
+                                    ? { ...i, height: idealH }
+                                    : i
+                                ),
+                              });
+                            }
+                          }
+                        }
+                      }}
+                      className="w-full h-full object-cover"
+                      draggable={false}
+                    />
+                  )}
                   <div
                     onPointerDown={(e) => {
                       e.stopPropagation();

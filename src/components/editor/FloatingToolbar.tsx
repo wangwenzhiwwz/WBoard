@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Code,
   Copy,
+  Crop,
   ExternalLink,
   FileText,
   Image as ImageIcon,
@@ -19,6 +20,7 @@ import {
   Minus,
   Pin,
   Plus,
+  RotateCcw,
   Star,
   Tag,
   Trash2,
@@ -30,6 +32,7 @@ import type {
   Board,
   BoardItem,
   Connector,
+  ImageItem,
   ListCardColor,
   MindMapNodeItem,
   NodeColor,
@@ -53,6 +56,8 @@ interface FloatingToolbarProps {
   onAddMindMapChild: (parent: MindMapNodeItem) => void;
   onOpenMediaModal: (payload: { mode: 'image' | 'video'; targetNodeId?: string }) => void;
   onOpenLightbox: (url: string) => void;
+  onStartCropImage?: (id: string) => void;
+  onFitImageAspect?: (item: ImageItem) => void;
   onDuplicateItem: (item: BoardItem) => void;
   onDeleteItem: (id: string) => void;
   onDeleteConnector: (id: string) => void;
@@ -140,6 +145,8 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
   onAddMindMapChild,
   onOpenMediaModal,
   onOpenLightbox,
+  onStartCropImage,
+  onFitImageAspect,
   onDuplicateItem,
   onDeleteItem,
   onDeleteConnector,
@@ -1126,22 +1133,26 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
 
       {selectedItem.type === 'image' && (
         <>
-          <input
-            type="text"
-            value={selectedItem.caption || ''}
-            onChange={(e) =>
-              onUpdateBoard({
-                ...board,
-                items: board.items.map((i) =>
-                  i.id === selectedItem.id && i.type === 'image'
-                    ? { ...i, caption: e.target.value }
-                    : i
-                ),
-              })
-            }
-            placeholder="图片说明..."
-            className="w-32 px-2 py-1 rounded-lg bg-white/10 text-white placeholder:text-slate-400 border border-transparent focus:border-violet-400 focus:outline-none text-xs"
-          />
+          {onStartCropImage && (
+            <button
+              onClick={() => onStartCropImage(selectedItem.id)}
+              title="裁剪图片"
+              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-violet-600 dark:text-violet-300 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <Crop className="w-3.5 h-3.5" />
+              裁剪
+            </button>
+          )}
+          {onFitImageAspect && (
+            <button
+              onClick={() => onFitImageAspect(selectedItem)}
+              title="恢复原比例自适应大小"
+              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              自适应
+            </button>
+          )}
           <button
             onClick={() => onOpenLightbox(selectedItem.url)}
             title="查看大图"

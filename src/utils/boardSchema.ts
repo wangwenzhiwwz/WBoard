@@ -285,6 +285,20 @@ export function normalizeItem(raw: unknown, index = 0): BoardItem | null {
       if (!url) return null;
       const item: ImageItem = { id, type: 'image', x, y, width, height, url };
       if (typeof raw.caption === 'string') item.caption = raw.caption;
+      if (isObj(raw.crop)) {
+        const cx = num(raw.crop.x, 0);
+        const cy = num(raw.crop.y, 0);
+        const cw = num(raw.crop.w, 1);
+        const ch = num(raw.crop.h, 1);
+        if (cw >= 0.05 && ch >= 0.05 && cx >= 0 && cy >= 0 && cx + cw <= 1.001 && cy + ch <= 1.001) {
+          item.crop = {
+            x: Math.max(0, Math.min(0.95, cx)),
+            y: Math.max(0, Math.min(0.95, cy)),
+            w: Math.max(0.05, Math.min(1, cw)),
+            h: Math.max(0.05, Math.min(1, ch)),
+          };
+        }
+      }
       return item;
     }
     case 'video': {

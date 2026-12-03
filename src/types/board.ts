@@ -104,11 +104,19 @@ export interface TextItem extends BaseBoardItem {
   color: string;
 }
 
+export interface ImageCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface ImageItem extends BaseBoardItem {
   type: 'image';
   height: number;
   url: string;
   caption?: string;
+  crop?: ImageCrop;
 }
 
 export interface VideoItem extends BaseBoardItem {
