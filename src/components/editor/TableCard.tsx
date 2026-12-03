@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { TableItem } from '../../types/board';
 import { LIST_CARD_COLORS } from '../../utils/theme';
+import { parseTableFromClipboard } from '../../utils/whimsicalClipboard';
 
 interface TableCardProps {
   item: TableItem;
@@ -111,12 +112,19 @@ export const TableCard: React.FC<TableCardProps> = ({
     startC: number
   ) => {
     const raw = e.clipboardData.getData('text/plain');
-    if (!raw || (!raw.includes('\t') && !raw.includes('\n'))) return;
+    const html = e.clipboardData.getData('text/html');
+    const parsedTable = parseTableFromClipboard(raw, html);
+    const grid = parsedTable
+      ? parsedTable.rows
+      : (() => {
+          if (!raw || (!raw.includes('\t') && !raw.includes('\n'))) return null;
+          const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+          if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+          const g = lines.map((line) => line.split('\t'));
+          return g.length <= 1 && g[0].length <= 1 ? null : g;
+        })();
 
-    const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-    const grid = lines.map((line) => line.split('\t'));
-    if (grid.length <= 1 && grid[0].length <= 1) return;
+    if (!grid || grid.length === 0) return;
 
     e.preventDefault();
     dirtyRef.current = false;

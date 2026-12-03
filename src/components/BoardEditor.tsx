@@ -67,6 +67,7 @@ import {
   buildMindMapNodesFromOutline,
   buildMindMapPlainOutline,
   parseOutlineItems,
+  parseTableFromClipboard,
 } from '../utils/whimsicalClipboard';
 import {
   BRANCH_PALETTE,
@@ -2086,6 +2087,30 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       }
 
       const htmlText = e.clipboardData?.getData('text/html') || '';
+      const parsedTable = parseTableFromClipboard(text, htmlText);
+      if (parsedTable && parsedTable.rows.length > 0) {
+        e.preventDefault();
+        const colCount = parsedTable.rows[0].length;
+        const width = Math.min(840, Math.max(320, colCount * 145));
+        const center = getCanvasCenter();
+        const newTable: BoardItem = {
+          id: generateId('tbl'),
+          type: 'table',
+          x: Math.round(center.x - width / 2),
+          y: Math.round(center.y - 80),
+          width,
+          title: '',
+          color: 'purple',
+          hasHeaderRow: parsedTable.hasHeaderRow,
+          striped: false,
+          rows: parsedTable.rows,
+        };
+        commitChange([...boardRef.current.items, newTable]);
+        setSelectedId(newTable.id);
+        onNotify?.(`已粘贴 ${parsedTable.rows.length}×${colCount} 表格`, 'success');
+        return;
+      }
+
       const curBoard = boardRef.current;
       const targetMind =
         selectedIds.length === 1

@@ -342,3 +342,103 @@ export function buildMindMapNodesFromOutline(
 
   return { nodes, topIds };
 }
+
+export interface ParsedClipboardTable {
+  rows: string[][];
+  hasHeaderRow: boolean;
+}
+
+function normalizeTableGrid(rawRows: string[][]): string[][] {
+  const colCount = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
+  if (colCount === 0) return [];
+  return rawRows.map((r) => {
+    const padded = r.slice(0, colCount);
+    while (padded.length < colCount) padded.push('');
+    return padded;
+  });
+}
+
+/**
+ * Parses a table from clipboard `text/html` (Notion, Feishu, Google Docs, Excel)
+ * or `text/plain` (Markdown table or TSV).
+ */
+export function parseTableFromClipboard(
+  text: string,
+  html: string
+): ParsedClipboardTable | null {
+  // 1. HTML <table> (Notion, Excel, Google Sheets, Feishu, etc.)
+  if (html && /<table[\s>]/i.test(html) && typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const table = doc.querySelector('table');
+      if (table) {
+        const trs = Array.from(table.querySelectorAll('tr'));
+        const rawRows: string[][] = [];
+        let firstRowIsHeader = false;
+        trs.forEach((tr, idx) => {
+          const cells = Array.from(tr.querySelectorAll('th, td'));
+          if (cells.length === 0) return;
+          if (idx === 0) {
+            firstRowIsHeader =
+              tr.parentElement?.tagName.toLowerCase() === 'thead' ||
+              cells.every((c) => c.tagName.toLowerCase() === 'th');
+          }
+          const rowVals = cells.map((cell) => {
+            // Preserve explicit <br> / block breaks as newlines, normalize other whitespace
+            const clone = cell.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+            return (clone.textContent || '')
+              .replace(/\r\n/g, '\n')
+              .replace(/[ \t]+/g, ' ')
+              .replace(/\n{3,}/g, '\n\n')
+              .trim();
+          });
+          rawRows.push(rowVals);
+        });
+        const rows = normalizeTableGrid(rawRows);
+        if (rows.length >= 1 && (rows[0].length >= 2 || rows.length >= 2)) {
+          return { rows, hasHeaderRow: firstRowIsHeader || rows.length > 1 };
+        }
+      }
+    } catch {
+      // Fallback to plain-text parsing below
+    }
+  }
+
+  // 2. Markdown table (| col1 | col2 | \n | --- | --- |)
+  const normText = (text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+  if (normText) {
+    const lines = normText.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length >= 2) {
+      const isSepLine = (l: string) =>
+        /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(l);
+      if (isSepLine(lines[1]) && lines[0].includes('|')) {
+        const splitPipe = (l: string) => {
+          const stripped = l.replace(/^\|/, '').replace(/\|$/, '');
+          return stripped.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim());
+        };
+        const rawRows = [splitPipe(lines[0])];
+        for (let i = 2; i < lines.length; i += 1) {
+          if (lines[i].includes('|')) rawRows.push(splitPipe(lines[i]));
+        }
+        const rows = normalizeTableGrid(rawRows);
+        if (rows.length >= 1 && rows[0].length >= 2) {
+          return { rows, hasHeaderRow: true };
+        }
+      }
+    }
+
+    // 3. TSV (Tab-separated values from Notion / Excel / Google Sheets)
+    if (normText.includes('\t')) {
+      const rawLines = normText.split('\n');
+      const tsvRows = rawLines.map((l) => l.split('\t').map((c) => c.trim()));
+      const hasMultiCol = tsvRows.some((r) => r.length >= 2);
+      if (hasMultiCol && tsvRows.length >= 2) {
+        const rows = normalizeTableGrid(tsvRows);
+        return { rows, hasHeaderRow: true };
+      }
+    }
+  }
+
+  return null;
+}
