@@ -2809,20 +2809,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 : Math.round(nextW * (9 / 16));
               return { ...item, width: nextW, height: nextH };
             }
-            if (item.type === 'image') {
-              const origW = d.origW || 420;
-              const origH = d.origH || 300;
-              const nextW = Math.max(80, Math.round(origW + dx));
-              const ratio = origW > 0 ? origH / origW : 0.75;
-              const nextH = e.shiftKey
-                ? Math.max(48, Math.round(origH + dy))
-                : Math.max(48, Math.round(nextW * ratio));
-              return { ...item, width: nextW, height: nextH };
-            }
-            const minW = item.type === 'table' ? 240 : item.type === 'flow' ? 80 : 150;
+            const minW = item.type === 'table' ? 240 : item.type === 'flow' || item.type === 'image' ? 80 : 150;
             const nextW = Math.max(minW, Math.round((d.origW || 200) + dx));
             if ('height' in item && typeof item.height === 'number') {
-              const minH = item.type === 'flow' ? 44 : 110;
+              const minH = item.type === 'flow' || item.type === 'image' ? 48 : 110;
               const nextH = Math.max(minH, Math.round((d.origH || 150) + dy));
               return { ...item, width: nextW, height: nextH };
             }
