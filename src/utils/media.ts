@@ -84,13 +84,33 @@ export function getSiteHostname(url: string): string {
 }
 
 /**
- * Favicons come from Google's public resolver, the same one Chrome uses for
- * its new-tab shortcuts. It needs no API key and degrades to a generic globe
- * glyph on the client if the request fails.
+ * Builds an ordered list of favicon candidates:
+ * 1. First-party backend `/api/favicon` resolver (parses HTML `<link rel="icon">` / `apple-touch-icon` + `/favicon.ico`)
+ * 2. Direct `${origin}/favicon.ico`
+ * 3. DuckDuckGo's icon resolver (returns 404 when absent instead of a blurry globe)
  */
-export function getSiteFavicon(url: string, size = 64): string {
-  const host = getSiteHostname(url);
-  return `https://www.google.com/s2/favicons?sz=${size}&domain=${encodeURIComponent(host)}`;
+export function getSiteFaviconCandidates(url: string): string[] {
+  const normalized = normalizeSiteUrl(url) || url.trim();
+  const host = getSiteHostname(normalized);
+  const candidates: string[] = [];
+  if (normalized) {
+    candidates.push(`/api/favicon?url=${encodeURIComponent(normalized)}`);
+  }
+  try {
+    const parsed = new URL(normalized);
+    candidates.push(`${parsed.origin}/favicon.ico`);
+  } catch {
+    // ignore invalid URL
+  }
+  if (host) {
+    candidates.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`);
+  }
+  return candidates;
+}
+
+export function getSiteFavicon(url: string, _size = 64): string {
+  const normalized = normalizeSiteUrl(url) || url.trim();
+  return `/api/favicon?url=${encodeURIComponent(normalized)}`;
 }
 
 export function isDirectVideoUrl(url: string): boolean {

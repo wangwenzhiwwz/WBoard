@@ -174,6 +174,195 @@ function authenticate(req) {
   return session;
 }
 
+/* ---------- favicon resolver ---------- */
+
+const FAVICON_CACHE_MAX = 300;
+const FAVICON_HIT_TTL_MS = 24 * 60 * 60_000;
+const FAVICON_MISS_TTL_MS = 30 * 60_000;
+const faviconCache = new Map(); // normalizedOrigin -> { buf, contentType, expiresAt } | { miss: true, expiresAt }
+
+function isBlockedHost(hostname) {
+  const h = hostname.toLowerCase();
+  if (
+    h === 'localhost' ||
+    h === '0.0.0.0' ||
+    h === '::1' ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) {
+    return true;
+  }
+  const m172 = h.match(/^172\.(\d+)\./);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+async function fetchImageBinary(imageUrl, timeoutMs = 4500) {
+  try {
+    const parsed = new URL(imageUrl);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || isBlockedHost(parsed.hostname)) {
+      return null;
+    }
+    const resp = await fetch(imageUrl, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+      },
+      redirect: 'follow',
+    });
+    if (!resp.ok) return null;
+    const rawType = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const buf = Buffer.from(await resp.arrayBuffer());
+    if (buf.length === 0 || buf.length > 512 * 1024) return null;
+    const headStr = buf.subarray(0, 64).toString('utf8').trimStart().toLowerCase();
+    if (headStr.startsWith('<!doctype') || headStr.startsWith('<html')) return null;
+
+    let contentType = rawType;
+    if (!contentType || contentType === 'application/octet-stream' || contentType === 'text/plain') {
+      if (headStr.startsWith('<svg')) contentType = 'image/svg+xml';
+      else if (buf[0] === 0x89 && buf[1] === 0x50) contentType = 'image/png';
+      else if (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01) contentType = 'image/x-icon';
+      else if (buf[0] === 0xff && buf[1] === 0xd8) contentType = 'image/jpeg';
+      else if (buf.subarray(0, 4).toString('ascii') === 'RIFF') contentType = 'image/webp';
+      else contentType = 'image/x-icon';
+    }
+    if (!contentType.startsWith('image/')) return null;
+    return { buf, contentType };
+  } catch {
+    return null;
+  }
+}
+
+function extractIconLinksFromHtml(html, baseUrl) {
+  const candidates = [];
+  const linkRe = /<link\b[^>]*>/gi;
+  let match;
+  while ((match = linkRe.exec(html)) !== null) {
+    const tag = match[0];
+    const relMatch = tag.match(/\brel\s*=\s*["']([^"']+)["']/i);
+    const hrefMatch = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i);
+    if (!relMatch || !hrefMatch) continue;
+    const rel = relMatch[1].toLowerCase();
+    if (!/\bicon\b/.test(rel)) continue;
+    const href = hrefMatch[1].trim();
+    if (!href || href.startsWith('data:')) continue;
+    try {
+      const resolved = new URL(href, baseUrl).toString();
+      const sizeMatch = tag.match(/\bsizes\s*=\s*["'](\d+)x\d+["']/i);
+      const size = sizeMatch ? Number(sizeMatch[1]) : 0;
+      const score =
+        (rel.includes('apple-touch-icon') ? 100 : 50) +
+        (resolved.endsWith('.svg') ? 40 : resolved.endsWith('.png') ? 25 : 0) +
+        Math.min(size, 192);
+      candidates.push({ url: resolved, score });
+    } catch {
+      // ignore invalid href
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.map((c) => c.url);
+}
+
+async function resolveFavicon(targetUrl) {
+  const parsed = new URL(targetUrl);
+  const origin = parsed.origin;
+  const host = parsed.hostname;
+  const cacheKey = origin;
+
+  const cached = faviconCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.miss ? null : cached;
+  }
+
+  let result = null;
+
+  try {
+    const pageResp = await fetch(targetUrl, {
+      signal: AbortSignal.timeout(4500),
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      },
+      redirect: 'follow',
+    });
+    if (pageResp.ok) {
+      const ct = (pageResp.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html')) {
+        const html = (await pageResp.text()).slice(0, 128 * 1024);
+        const iconUrls = extractIconLinksFromHtml(html, pageResp.url || targetUrl);
+        for (const iconUrl of iconUrls.slice(0, 4)) {
+          result = await fetchImageBinary(iconUrl);
+          if (result) break;
+        }
+      }
+    }
+  } catch {
+    // ignore HTML fetch errors
+  }
+
+  if (!result) {
+    result = await fetchImageBinary(`${origin}/favicon.ico`);
+  }
+
+  if (!result) {
+    result = await fetchImageBinary(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`);
+  }
+
+  if (faviconCache.size >= FAVICON_CACHE_MAX) {
+    const oldestKey = faviconCache.keys().next().value;
+    if (oldestKey) faviconCache.delete(oldestKey);
+  }
+  faviconCache.set(
+    cacheKey,
+    result
+      ? { ...result, expiresAt: Date.now() + FAVICON_HIT_TTL_MS }
+      : { miss: true, expiresAt: Date.now() + FAVICON_MISS_TTL_MS }
+  );
+
+  return result;
+}
+
+async function handleFaviconRequest(_req, res, rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) {
+    res.writeHead(400);
+    return res.end();
+  }
+  const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || isBlockedHost(parsed.hostname)) {
+    res.writeHead(400);
+    return res.end();
+  }
+
+  const icon = await resolveFavicon(parsed.toString());
+  if (!icon) {
+    res.writeHead(404, { 'Cache-Control': 'public, max-age=1800' });
+    return res.end();
+  }
+  res.writeHead(200, {
+    'Content-Type': icon.contentType,
+    'Content-Length': icon.buf.length,
+    'Cache-Control': 'public, max-age=86400',
+  });
+  return res.end(icon.buf);
+}
+
 /* ---------- server ---------- */
 
 const server = http.createServer(async (req, res) => {
@@ -188,6 +377,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(req, res, 200, { ok: true, service: 'wboard-api', version: 3 });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/favicon') {
+      return handleFaviconRequest(req, res, url.searchParams.get('url') || '');
     }
 
     if (pathname === '/api/auth/login' && req.method === 'POST') {

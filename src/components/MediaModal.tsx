@@ -12,11 +12,11 @@ import {
 import {
   compressImageFile,
   extractYouTubeId,
-  getSiteFavicon,
   getSiteHostname,
   getYouTubeThumbnail,
   normalizeSiteUrl,
 } from '../utils/media';
+import { SiteFavicon } from './SiteFavicon';
 
 export type MediaKind = 'image' | 'video' | 'link';
 
@@ -343,14 +343,7 @@ export const MediaModal: React.FC<MediaModalProps> = ({
 
               {siteUrl && (
                 <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-start gap-2.5">
-                  <img
-                    src={getSiteFavicon(siteUrl, 32)}
-                    alt=""
-                    className="w-6 h-6 rounded shrink-0 mt-0.5"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.visibility = 'hidden';
-                    }}
-                  />
+                  <SiteFavicon url={siteUrl} className="w-6 h-6 rounded mt-0.5" />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-slate-800 truncate">
                       {title.trim() || getSiteHostname(siteUrl)}

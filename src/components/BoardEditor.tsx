@@ -90,12 +90,12 @@ import {
   compressImageFile,
   extractYouTubeId,
   generateId,
-  getSiteFavicon,
   getSiteHostname,
   isDirectVideoUrl,
   isImageUrl,
   normalizeSiteUrl,
 } from '../utils/media';
+import { SiteFavicon } from './SiteFavicon';
 import {
   buildConnectorPath,
   exportBoardAsJson,
@@ -5295,20 +5295,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       className="flex w-full flex-col gap-1.5 p-3 select-none cursor-pointer"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="relative w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center">
-                          <Globe className="w-4 h-4 text-slate-400" />
-                          <img
-                            key={item.url}
-                            src={getSiteFavicon(item.url, 64)}
-                            alt=""
-                            draggable={false}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                            className="absolute inset-0 w-full h-full object-contain p-1 bg-white"
-                          />
-                        </span>
+                        <SiteFavicon url={item.url} className="w-8 h-8 rounded-lg" />
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2 break-words">
                             {item.title || host}
