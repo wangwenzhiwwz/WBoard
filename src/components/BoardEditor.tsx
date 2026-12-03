@@ -743,7 +743,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   // current font metrics so single-line labels don't wrap unexpectedly.
   useEffect(() => {
     const needsRefit = board.items.some(
-      (i) => i.type === 'mindmap' && i.width < estimateNodeWidth(i)
+      (i) => i.type === 'mindmap' && Math.abs(i.width - estimateNodeWidth(i)) > 8
     );
     if (needsRefit) {
       onUpdateBoard({ ...board, items: autoLayoutMindMap(board.items) });
