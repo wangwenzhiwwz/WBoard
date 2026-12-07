@@ -65,6 +65,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const statusMeta = STATUS_META[status.state] ?? STATUS_META.idle;
   const isSyncing = status.state === 'syncing';
@@ -81,6 +82,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
       if (ok) {
         setPassword('');
         setShowPassword(false);
+        setExpanded(false);
       }
     };
 
@@ -175,21 +177,35 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-2.5 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-slate-100">
+    <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-2.5 space-y-2.5 shadow-sm">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+      >
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-zinc-100">
           <span className="wb-brand-gradient w-6 h-6 rounded-lg text-white flex items-center justify-center shadow-sm shrink-0">
             <Cloud className="w-3.5 h-3.5" />
           </span>
           云同步
         </span>
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${statusMeta.pill}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
-          {statusMeta.label}
+        <span className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${statusMeta.pill}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+            {statusMeta.label}
+          </span>
+          {expanded ? (
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+          )}
         </span>
-      </div>
+      </button>
+
+      {expanded && (
+        <>
 
       {(status.state === 'error' || status.state === 'offline') && status.message && (
         <div className="flex items-start gap-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/50 px-2.5 py-2 text-[11px] leading-relaxed text-rose-700 dark:text-rose-300">
@@ -338,6 +354,8 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );
