@@ -70,8 +70,10 @@ interface ToastState {
   message: string;
 }
 
-/** Auto-syncs are skipped when nothing changed and the last one is recent. */
-const AUTO_SYNC_MIN_INTERVAL_MS = 10_000;
+/** Passive auto-syncs (tab switch, mount) are skipped when nothing changed locally within this window. */
+const AUTO_SYNC_MIN_INTERVAL_MS = 30_000;
+/** Edit-triggered syncs wait briefly so rapid typing/dragging batches into one request. */
+const EDIT_SYNC_DEBOUNCE_MS = 3_000;
 /** Fast cycles finish before this, so the UI never paints "syncing". */
 const SYNCING_REVEAL_DELAY_MS = 450;
 /** Manual syncs stay visible long enough to read the feedback. */
@@ -297,11 +299,16 @@ export function App() {
       if (!initialCfg || syncingRef.current) return;
 
       // Automatic triggers (mount, focus, edit debounce) are throttled: when
-      // nothing changed locally and we synced recently there is nothing to do.
+      // offline or nothing changed locally and we synced recently there is nothing to do.
       if (!manual) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setSyncStatus((cur) => (cur.state === 'offline' ? cur : { ...cur, state: 'offline' }));
+          return;
+        }
         const fingerprint = dataFingerprint();
         if (
           fingerprint === lastSyncFingerprintRef.current &&
+          getPendingDeletions().length === 0 &&
           Date.now() - lastSyncFinishRef.current < AUTO_SYNC_MIN_INTERVAL_MS
         ) {
           return;
@@ -701,15 +708,22 @@ export function App() {
     storeThemeMode(mode);
   }, []);
 
-  // Debounced persistence so 60fps pan/drag/typing never blocks the main thread
+  const lastSavedFpRef = useRef<string>('');
+
+  // Debounced persistence so 60fps pan/drag/typing never blocks the main thread;
+  // viewport-only updates (pan/zoom) wait longer before serializing large boards.
   useEffect(() => {
     boardsRef.current = boards;
     if (!idbReadyRef.current) return;
+    const fp = dataFingerprint();
+    const contentChanged = fp !== lastSavedFpRef.current;
+    const delay = contentChanged ? 350 : 1200;
     const timer = window.setTimeout(() => {
+      lastSavedFpRef.current = dataFingerprint();
       void saveBoardsAsync(boards).then((res) => reportSave(res, '画板保存'));
-    }, 320);
+    }, delay);
     return () => window.clearTimeout(timer);
-  }, [boards, reportSave]);
+  }, [boards, reportSave, dataFingerprint]);
 
   useEffect(() => {
     templatesRef.current = templates;
@@ -758,14 +772,38 @@ export function App() {
     };
   }, [syncEnabled, syncNow]);
 
-  // Push local edits to the cloud shortly after they land in localStorage.
+  const editSyncTimerRef = useRef<number | null>(null);
+  const lastScheduledSyncFpRef = useRef<string>('');
+
+  // Push local edits to the cloud shortly after actual content changes (ignoring viewport pan/zoom).
   useEffect(() => {
     if (!syncEnabled) return;
-    const timer = window.setTimeout(() => {
+    const fp = dataFingerprint();
+    const hasDeletions = getPendingDeletions().length > 0;
+    if (fp === lastSyncFingerprintRef.current && !hasDeletions) {
+      return;
+    }
+    if (fp === lastScheduledSyncFpRef.current && editSyncTimerRef.current !== null && !hasDeletions) {
+      return;
+    }
+    lastScheduledSyncFpRef.current = fp;
+    if (editSyncTimerRef.current !== null) {
+      window.clearTimeout(editSyncTimerRef.current);
+    }
+    editSyncTimerRef.current = window.setTimeout(() => {
+      editSyncTimerRef.current = null;
       void syncNow();
-    }, 2500);
-    return () => window.clearTimeout(timer);
-  }, [boards, templates, syncEnabled, syncNow]);
+    }, EDIT_SYNC_DEBOUNCE_MS);
+  }, [boards, templates, syncEnabled, syncNow, dataFingerprint]);
+
+  useEffect(() => {
+    return () => {
+      if (editSyncTimerRef.current !== null) {
+        window.clearTimeout(editSyncTimerRef.current);
+        editSyncTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const activeBoard = boards.find((b) => b.id === activeBoardId && !b.trashed) || null;
   const editingTemplate = templates.find((t) => t.id === editingTemplateId) || null;
