@@ -4020,9 +4020,16 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         </div>
       </header>
 
-      {/* Floating Follower Toolbar — hidden while dragging so it never covers
-          the drop target the user is aiming at. */}
-      {!isDragging && !croppingImageId && (
+      {/* Floating Follower Toolbar — hidden while dragging, cropping, or
+          inline-editing sticky/text items (which show their own format bar). */}
+      {!isDragging &&
+        !croppingImageId &&
+        !(
+          editingId &&
+          selectedItem &&
+          editingId === selectedItem.id &&
+          (selectedItem.type === 'sticky' || selectedItem.type === 'text')
+        ) && (
         <FloatingToolbar
           board={board}
           selectedItem={selectedItem}
