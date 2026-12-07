@@ -159,7 +159,7 @@ a,
 .wb-tiptap {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
   outline: none;
   cursor: text;
 }
@@ -168,22 +168,33 @@ a,
   line-height: 1.625;
 }
 .wb-tiptap h1 {
-  margin: 0;
-  font-size: 1.125rem;
+  margin: 0.2rem 0 0.05rem;
+  font-size: 1.1875rem;
   font-weight: 700;
-  line-height: 1.375;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+.wb-tiptap h1:first-child {
+  margin-top: 0;
 }
 .wb-tiptap h2 {
-  margin: 0;
-  font-size: 1rem;
+  margin: 0.15rem 0 0.05rem;
+  font-size: 1.03125rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.375;
 }
+.wb-tiptap h2:first-child {
+  margin-top: 0;
+}
 .wb-tiptap h3 {
-  margin: 0;
-  font-size: 0.875rem;
+  margin: 0.1rem 0 0.025rem;
+  font-size: 0.90625rem;
   font-weight: 700;
-  line-height: 1.375;
+  line-height: 1.4;
+}
+.wb-tiptap h3:first-child {
+  margin-top: 0;
 }
 .wb-tiptap ul:not([data-type="taskList"]) {
   margin: 0;
@@ -193,6 +204,9 @@ a,
   flex-direction: column;
   gap: 0.25rem;
 }
+.wb-tiptap ul:not([data-type="taskList"]) li::marker {
+  color: color-mix(in srgb, currentColor 58%, transparent);
+}
 .wb-tiptap ol {
   margin: 0;
   padding-left: 1.25rem;
@@ -200,6 +214,11 @@ a,
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+}
+.wb-tiptap ol li::marker {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, currentColor 62%, transparent);
 }
 .wb-tiptap li {
   line-height: 1.625;
@@ -210,7 +229,7 @@ a,
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 .wb-tiptap ul[data-type="taskList"] li {
   display: flex;
@@ -220,17 +239,42 @@ a,
 }
 .wb-tiptap ul[data-type="taskList"] li > label {
   flex-shrink: 0;
-  margin-top: 0.25em;
+  margin-top: 0.26em;
   display: flex;
   align-items: center;
   cursor: pointer;
   user-select: none;
 }
 .wb-tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
   width: 1rem;
   height: 1rem;
-  accent-color: #0284c7;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in srgb, currentColor 36%, transparent);
+  background: transparent;
   cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+}
+.wb-tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:hover {
+  border-color: color-mix(in srgb, currentColor 70%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.wb-tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
+  background: #0284c7;
+  border-color: #0284c7;
+}
+.wb-tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1.5px;
+  width: 5px;
+  height: 8.5px;
+  border: solid #ffffff;
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(42deg);
 }
 .wb-tiptap ul[data-type="taskList"] li > div {
   flex: 1 1 0%;
@@ -238,31 +282,38 @@ a,
 }
 .wb-tiptap ul[data-type="taskList"] li[data-checked="true"] > div {
   text-decoration: line-through;
-  opacity: 0.6;
+  text-decoration-thickness: 1.5px;
+  opacity: 0.54;
 }
 .wb-tiptap blockquote {
-  margin: 0;
-  border-left: 3px solid currentColor;
-  padding-left: 0.625rem;
-  padding-top: 0.125rem;
-  padding-bottom: 0.125rem;
+  margin: 0.1rem 0;
+  border-left: 3px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: color-mix(in srgb, currentColor 4.5%, transparent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.25rem 0.65rem;
   font-style: italic;
-  opacity: 0.85;
+  opacity: 0.88;
   line-height: 1.625;
 }
 .wb-tiptap hr {
-  margin: 0.5rem 0;
+  margin: 0.45rem 0;
   border: none;
   height: 1px;
   background-color: currentColor;
-  opacity: 0.2;
+  opacity: 0.16;
 }
 .wb-tiptap code {
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-  background-color: rgba(0, 0, 0, 0.1);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 11%, transparent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.9em;
+  font-size: 0.875em;
+}
+.wb-tiptap a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
 }
 .wb-tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);

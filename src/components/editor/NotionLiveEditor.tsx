@@ -325,10 +325,10 @@ export const NotionLiveEditor: React.FC<NotionLiveEditorProps> = ({
   };
 
   const btnClass = (active: boolean) =>
-    `px-1.5 py-1 rounded text-[11px] font-medium flex items-center gap-0.5 transition cursor-pointer select-none ${
+    `w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer select-none ${
       active
-        ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300'
-        : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-200/70 dark:hover:bg-white/10'
+        ? 'bg-sky-500/15 text-sky-600 dark:bg-sky-400/20 dark:text-sky-300 ring-1 ring-sky-500/25'
+        : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/10'
     }`;
 
   return (
@@ -342,7 +342,7 @@ export const NotionLiveEditor: React.FC<NotionLiveEditorProps> = ({
       {enableFormatBar && editor && (
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute left-0 bottom-full mb-2 z-50 flex flex-wrap items-center gap-0.5 p-1 rounded-xl border border-slate-200/90 dark:border-zinc-700/80 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-lg text-xs max-w-[360px]"
+          className="absolute left-0 bottom-full mb-2.5 z-50 flex flex-wrap items-center gap-0.5 px-1.5 py-1 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl shadow-[0_10px_30px_-8px_rgba(15,23,42,0.2)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.8)] text-xs max-w-[380px]"
         >
           <button
             type="button"

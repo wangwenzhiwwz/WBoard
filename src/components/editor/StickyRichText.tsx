@@ -72,7 +72,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       out.push(
         <code
           key={key}
-          className="px-1 py-0.5 rounded bg-black/10 font-mono text-[0.9em]"
+          className="px-[0.35em] py-[0.1em] rounded-[5px] bg-current/10 border border-current/10 font-mono text-[0.875em]"
         >
           {tok.text}
         </code>
@@ -85,7 +85,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
           target="_blank"
           rel="noreferrer noopener"
           onPointerDown={(e) => e.stopPropagation()}
-          className="underline decoration-current underline-offset-2 hover:opacity-70"
+          className="underline decoration-current/45 hover:decoration-current underline-offset-[3px] hover:opacity-80 transition-opacity"
         >
           {tok.text}
         </a>
@@ -168,7 +168,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
   };
 
   return (
-    <div className={`flex flex-col gap-1 ${className}`}>
+    <div className={`flex flex-col gap-[0.3rem] ${className}`}>
       {lines.map((rawLine, idx) => {
         const line = rawLine;
         const key = `l${idx}`;
@@ -211,10 +211,10 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
                   });
                   onToggleCheckbox(next.join('\n'));
                 }}
-                className={`mt-[0.25em] shrink-0 w-4 h-4 rounded-[4px] border flex items-center justify-center transition cursor-pointer ${
+                className={`mt-[0.26em] shrink-0 w-4 h-4 rounded-[5px] border-[1.5px] flex items-center justify-center transition cursor-pointer ${
                   checked
                     ? 'bg-sky-600 border-sky-600 text-white'
-                    : 'border-current/40 hover:border-current/75'
+                    : 'border-current/35 hover:border-current/70 hover:bg-current/5'
                 }`}
                 aria-label={checked ? '标记为未完成' : '标记为已完成'}
               >
@@ -230,7 +230,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
                   </svg>
                 )}
               </button>
-              <span className={`flex-1 min-w-0 ${checked ? 'line-through opacity-60' : ''}`}>
+              <span className={`flex-1 min-w-0 ${checked ? 'line-through decoration-[1.5px] opacity-55' : ''}`}>
                 {renderInline(body, key)}
               </span>
               {dragEnabled && (
@@ -309,7 +309,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
             <div
               key={key}
               onDoubleClick={clickHandler}
-              className="border-l-[3px] border-current/40 pl-2.5 py-0.5 italic opacity-85 leading-relaxed"
+              className="my-0.5 border-l-[3px] border-current/35 bg-current/[0.045] rounded-r-md px-2.5 py-1 italic opacity-90 leading-relaxed"
             >
               {renderInline(quoteMatch[1], key)}
             </div>
@@ -323,10 +323,10 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           const body = hMatch[2];
           const cls =
             level === 1
-              ? 'text-lg font-bold leading-snug'
+              ? 'text-[1.1875rem] font-bold tracking-[-0.015em] leading-[1.35] mt-1 first:mt-0 mb-0.5'
               : level === 2
-              ? 'text-base font-bold leading-snug'
-              : 'text-sm font-bold leading-snug';
+              ? 'text-[1.03125rem] font-bold tracking-[-0.01em] leading-[1.375] mt-0.5 first:mt-0 mb-0.5'
+              : 'text-[0.90625rem] font-bold leading-[1.4] mt-0.5 first:mt-0';
           return (
             <div key={key} onDoubleClick={clickHandler} className={cls}>
               {renderInline(body, key)}
