@@ -631,6 +631,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 }) => {
   const isDark = useIsDark(themeMode);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasBgRef = useRef<HTMLDivElement | null>(null);
+  const worldLayerRef = useRef<HTMLDivElement | null>(null);
+  const liveViewportRef = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const panRafRef = useRef<number | null>(null);
   const [containerSize, setContainerSize] = useState(() =>
     typeof window !== 'undefined'
       ? { width: window.innerWidth, height: window.innerHeight }
@@ -2668,35 +2672,43 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         handlersRef.current;
 
       // A press is not a drag until the pointer has travelled far enough.
-      // Until then nothing moves, the toolbar stays put and no undo entry is
-      // created — a plain click with a little hand jitter stays a plain click.
+      // Panning activates immediately (zero dead-zone lag) for 1:1 tracking.
       if (!d.activated) {
         const totalDx = e.clientX - d.startClientX;
         const totalDy = e.clientY - d.startClientY;
-        if (Math.hypot(totalDx, totalDy) < DRAG_START_THRESHOLD_PX) return;
+        if (d.kind !== 'pan' && Math.hypot(totalDx, totalDy) < DRAG_START_THRESHOLD_PX) return;
         d.activated = true;
         d.moved = true;
         if (d.kind === 'item' || d.kind === 'resize') setIsDragging(true);
       }
 
-      // Measure from the original press, not from the activation point: the
-      // item must keep following the cursor exactly for the whole gesture.
-      // Compensating for the first few pixels made it lag behind the pointer
-      // and shifted the final drop slot by one position.
       const panDx = e.clientX - d.startClientX;
       const panDy = e.clientY - d.startClientY;
       let dx = panDx / cur.viewport.zoom;
       let dy = panDy / cur.viewport.zoom;
 
       if (d.kind === 'pan') {
-        update({
-          ...cur,
-          viewport: {
-            ...cur.viewport,
-            x: d.origX + panDx,
-            y: d.origY + panDy,
-          },
-        });
+        const nextVp = {
+          x: d.origX + panDx,
+          y: d.origY + panDy,
+          zoom: cur.viewport.zoom,
+        };
+        liveViewportRef.current = nextVp;
+        if (panRafRef.current === null) {
+          panRafRef.current = window.requestAnimationFrame(() => {
+            panRafRef.current = null;
+            const vp = liveViewportRef.current;
+            if (!vp) return;
+            if (worldLayerRef.current) {
+              worldLayerRef.current.style.transform = `translate3d(${vp.x}px, ${vp.y}px, 0) scale(${vp.zoom})`;
+            }
+            if (canvasBgRef.current) {
+              const gs = 24 * vp.zoom;
+              canvasBgRef.current.style.backgroundSize = `${gs}px ${gs}px`;
+              canvasBgRef.current.style.backgroundPosition = `${vp.x}px ${vp.y}px`;
+            }
+          });
+        }
       } else if (d.kind === 'item' && d.itemId) {
         const draggedItem = cur.items.find((i) => i.id === d.itemId);
 
@@ -3216,6 +3228,27 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       } else if ((d?.kind === 'item' || d?.kind === 'resize') && d.moved && preSnap) {
         push(preSnap);
         update({ ...cur, updatedAt: Date.now() });
+      }
+
+      if (panRafRef.current !== null) {
+        window.cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = null;
+      }
+      if (d?.kind === 'pan' && liveViewportRef.current) {
+        const finalVp = liveViewportRef.current;
+        liveViewportRef.current = null;
+        if (cancelled) {
+          if (worldLayerRef.current) {
+            worldLayerRef.current.style.transform = `translate3d(${cur.viewport.x}px, ${cur.viewport.y}px, 0) scale(${cur.viewport.zoom})`;
+          }
+          if (canvasBgRef.current) {
+            const gs = 24 * cur.viewport.zoom;
+            canvasBgRef.current.style.backgroundSize = `${gs}px ${gs}px`;
+            canvasBgRef.current.style.backgroundPosition = `${cur.viewport.x}px ${cur.viewport.y}px`;
+          }
+        } else {
+          update({ ...cur, viewport: finalVp });
+        }
       }
 
       if (d?.moved && !cancelled) lastDragEndAtRef.current = Date.now();
@@ -4278,6 +4311,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       ) : (
       /* Infinite Canvas */
       <div
+        ref={canvasBgRef}
         style={{ ...gridBgStyle, touchAction: 'none' }}
         className={`w-full h-full relative overflow-hidden ${cursorClass}`}
         onPointerDown={handleCanvasPointerDown}
@@ -4309,19 +4343,30 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             const nextZoom = Math.min(2.4, Math.max(0.25, p.zoom * (dist / p.dist)));
             const worldX = (p.midX - p.vpX) / p.zoom;
             const worldY = (p.midY - p.vpY) / p.zoom;
-            onUpdateBoard({
-              ...boardRef.current,
-              viewport: {
-                zoom: nextZoom,
-                x: Math.round(midX - worldX * nextZoom),
-                y: Math.round(midY - worldY * nextZoom),
-              },
-            });
+            const nextVp = {
+              zoom: nextZoom,
+              x: Math.round(midX - worldX * nextZoom),
+              y: Math.round(midY - worldY * nextZoom),
+            };
+            liveViewportRef.current = nextVp;
+            if (worldLayerRef.current) {
+              worldLayerRef.current.style.transform = `translate3d(${nextVp.x}px, ${nextVp.y}px, 0) scale(${nextVp.zoom})`;
+            }
+            if (canvasBgRef.current) {
+              const gs = 24 * nextVp.zoom;
+              canvasBgRef.current.style.backgroundSize = `${gs}px ${gs}px`;
+              canvasBgRef.current.style.backgroundPosition = `${nextVp.x}px ${nextVp.y}px`;
+            }
           }
         }}
         onTouchEnd={(e) => {
           if (e.touches.length < 2) {
             pinchRef.current = null;
+            if (liveViewportRef.current) {
+              const finalVp = liveViewportRef.current;
+              liveViewportRef.current = null;
+              onUpdateBoard({ ...boardRef.current, viewport: finalVp });
+            }
           }
         }}
         onPointerMove={(e) => {
@@ -4346,9 +4391,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       >
         {/* Transformed World Layer */}
         <div
+          ref={worldLayerRef}
           style={{
-            transform: `translate(${board.viewport.x}px, ${board.viewport.y}px) scale(${board.viewport.zoom})`,
+            transform: `translate3d(${board.viewport.x}px, ${board.viewport.y}px, 0) scale(${board.viewport.zoom})`,
             transformOrigin: '0 0',
+            willChange: 'transform',
           }}
           className="absolute inset-0 pointer-events-none"
         >
