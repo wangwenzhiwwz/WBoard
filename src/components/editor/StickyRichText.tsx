@@ -323,10 +323,10 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           const body = hMatch[2];
           const cls =
             level === 1
-              ? 'text-[1.1875rem] font-bold tracking-[-0.015em] leading-[1.35] mt-1 first:mt-0 mb-0.5'
+              ? 'text-[1.28em] font-bold tracking-[-0.015em] leading-[1.35] mt-1 first:mt-0 mb-0.5'
               : level === 2
-              ? 'text-[1.03125rem] font-bold tracking-[-0.01em] leading-[1.375] mt-0.5 first:mt-0 mb-0.5'
-              : 'text-[0.90625rem] font-bold leading-[1.4] mt-0.5 first:mt-0';
+              ? 'text-[1.12em] font-bold tracking-[-0.01em] leading-[1.375] mt-0.5 first:mt-0 mb-0.5'
+              : 'text-[1em] font-bold leading-[1.4] mt-0.5 first:mt-0';
           return (
             <div key={key} onDoubleClick={clickHandler} className={cls}>
               {renderInline(body, key)}

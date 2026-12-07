@@ -5026,12 +5026,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               const stickyBg = isDark ? st.darkBg : st.bg;
               const stickyBorder = isDark ? st.darkBorder : st.border;
               const stickyText = isDark ? st.darkText : st.text;
-              const autoTextClass =
-                item.text.length > 140
-                  ? 'text-xs leading-relaxed'
-                  : item.text.length < 36 && item.width >= 240
-                  ? 'text-base leading-relaxed'
-                  : 'text-sm leading-relaxed';
+              const autoTextClass = 'text-sm leading-relaxed';
               const stickyTextClass =
                 item.fontSize === 'lg'
                   ? 'text-base leading-relaxed'
@@ -5331,11 +5326,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') finishEditing(item.id);
                       }}
-                      className={`leading-normal ${textStyleClass} ${textAlignClass}`}
+                      className={`leading-relaxed ${textStyleClass} ${textAlignClass}`}
                     />
                   ) : (
                     <div
-                      className={`leading-normal break-words ${textStyleClass} ${textAlignClass}`}
+                      className={`leading-relaxed break-words ${textStyleClass} ${textAlignClass}`}
                     >
                       {item.text ? (
                         <StickyRichText
