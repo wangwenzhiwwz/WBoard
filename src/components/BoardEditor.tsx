@@ -791,6 +791,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
   /** True while an item is being dragged — used to hide floating chrome. */
   const [isDragging, setIsDragging] = useState(false);
+  /** Global cursor lock during active pan / item drag / resize / marquee. */
+  const [cursorLock, setCursorLock] = useState<'grabbing' | 'nwse-resize' | 'ew-resize' | 'crosshair' | null>(null);
   /** Timestamp of the last drag that actually moved something. */
   const lastDragEndAtRef = useRef(0);
   /** Reorder-among-siblings indicator, active only during a branch drag. */
@@ -2410,6 +2412,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         origX: board.viewport.x,
         origY: board.viewport.y,
       };
+      setCursorLock('grabbing');
       return;
     }
 
@@ -2674,6 +2677,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         d.activated = true;
         d.moved = true;
         if (d.kind === 'item' || d.kind === 'resize') setIsDragging(true);
+        if (d.kind === 'item' || d.kind === 'pan') {
+          setCursorLock('grabbing');
+        } else if (d.kind === 'resize') {
+          const targetItem = cur.items.find((i) => i.id === d.itemId);
+          const isWidthOnly =
+            targetItem?.type === 'text' ||
+            targetItem?.type === 'list' ||
+            targetItem?.type === 'table' ||
+            targetItem?.type === 'code';
+          setCursorLock(isWidthOnly ? 'ew-resize' : 'nwse-resize');
+        } else if (d.kind === 'marquee') {
+          setCursorLock('crosshair');
+        }
       }
 
       const panDx = e.clientX - d.startClientX;
@@ -3255,6 +3271,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       setGuide(undefined, undefined);
       setSelectionBox(null);
       setIsDragging(false);
+      setCursorLock(null);
     };
 
     const onPointerUp = () => finishDrag(false);
@@ -3591,7 +3608,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     : 'cursor-crosshair';
 
   return (
-    <div ref={containerRef} className="relative h-screen w-screen overflow-hidden select-none">
+    <div
+      ref={containerRef}
+      data-cursor-lock={cursorLock ?? undefined}
+      className="relative h-screen w-screen overflow-hidden select-none"
+    >
       {/* Top Floating Header */}
       <header className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         {/* Left: Back + Brand + Title */}
@@ -4313,6 +4334,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       /* Infinite Canvas */
       <div
         ref={canvasBgRef}
+        data-canvas-tool={
+          spacePressed || tool === 'hand'
+            ? 'hand'
+            : tool !== 'select'
+            ? 'crosshair'
+            : undefined
+        }
         style={{ ...gridBgStyle, touchAction: 'none' }}
         className={`w-full h-full relative overflow-hidden ${cursorClass}`}
         onPointerDown={handleCanvasPointerDown}
@@ -4323,6 +4351,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             const midX = (t1.clientX + t2.clientX) / 2;
             const midY = (t1.clientY + t2.clientY) / 2;
             dragRef.current = null;
+            setCursorLock(null);
             pinchRef.current = {
               dist: Math.max(1, dist),
               zoom: board.viewport.zoom,
@@ -4678,6 +4707,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto transition-shadow ${
+                    !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isRoot
                       ? 'border shadow-sm dark:ring-offset-slate-900'
                       : `hover:bg-white/80 dark:hover:bg-white/10`
@@ -5031,6 +5062,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-shadow ${
+                    !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isSelected
                       ? 'ring-[1.5px] ring-sky-500/80 shadow-[0_0_0_3px_rgba(14,165,233,0.12),0_4px_12px_rgba(0,0,0,0.06)]'
                       : item.pinned
@@ -5384,6 +5417,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     setLightboxUrl(item.url);
                   }}
                   className={`group absolute pointer-events-auto bg-transparent rounded-2xl overflow-hidden ${
+                    tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'shadow-md hover:shadow-lg'
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >
@@ -5489,6 +5524,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
+                    !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isSelected ? 'ring-[1.5px] ring-sky-500/85 shadow-[0_0_0_3px_rgba(14,165,233,0.12)]' : ''
                   } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
                 >

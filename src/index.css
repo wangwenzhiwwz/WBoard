@@ -122,3 +122,35 @@ a,
     opacity: 1 !important;
   }
 }
+
+/* Global cursor locks during active drag / pan / resize / marquee / draw */
+[data-cursor-lock="grabbing"],
+[data-cursor-lock="grabbing"] * {
+  cursor: grabbing !important;
+}
+[data-cursor-lock="nwse-resize"],
+[data-cursor-lock="nwse-resize"] * {
+  cursor: nwse-resize !important;
+}
+[data-cursor-lock="ew-resize"],
+[data-cursor-lock="ew-resize"] * {
+  cursor: ew-resize !important;
+}
+[data-cursor-lock="crosshair"],
+[data-cursor-lock="crosshair"] * {
+  cursor: crosshair !important;
+}
+
+/* Canvas tool cursors — override child item cursors inside the canvas only */
+[data-canvas-tool="hand"],
+[data-canvas-tool="hand"] * {
+  cursor: grab !important;
+}
+[data-canvas-tool="hand"]:active,
+[data-canvas-tool="hand"]:active * {
+  cursor: grabbing !important;
+}
+[data-canvas-tool="crosshair"],
+[data-canvas-tool="crosshair"] * {
+  cursor: crosshair !important;
+}
