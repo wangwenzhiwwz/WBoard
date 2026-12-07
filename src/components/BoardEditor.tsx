@@ -110,6 +110,7 @@ import type { MediaKind, MediaPayload } from './MediaModal';
 import { YouTubeCard } from './YouTubeCard';
 import { BrandLogo } from './BrandLogo';
 import { AutoSizeTextarea } from './editor/AutoSizeTextarea';
+import { NotionLiveEditor } from './editor/NotionLiveEditor';
 import { TableCard, computeAdaptiveTableWidth } from './editor/TableCard';
 import { CodeBlockCard } from './editor/CodeBlockCard';
 import { MobileBoardWaterfall } from './editor/MobileBoardWaterfall';
@@ -5047,14 +5048,20 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     </div>
                   )}
                   {isEditing ? (
-                    <div className="flex-1 min-h-0">
-                      <AutoSizeTextarea
+                    <div className="flex-1 min-h-0 flex flex-col gap-1.5">
+                      {item.title && (
+                        <div
+                          className={`font-bold leading-snug break-words ${stickyTextClass} ${stickyAlignClass}`}
+                        >
+                          {item.title}
+                        </div>
+                      )}
+                      <NotionLiveEditor
                         value={item.text}
-                        placeholder="输入内容...（支持选中多行调整格式）"
-                        enableListContinue
+                        placeholder="输入内容...（支持 # 标题、- 列表、[ ] 待办、**加粗**）"
                         enableFormatBar
                         initialLineIndex={editingBlockIndex}
-                        className={`leading-relaxed ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                        className={`${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
                         onChange={(val) => {
                           onUpdateBoard({
                             ...board,
@@ -5245,10 +5252,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }`}
                 >
                   {isEditing ? (
-                    <AutoSizeTextarea
+                    <NotionLiveEditor
                       value={item.text}
-                      placeholder="输入文字...（支持选中多行调整格式）"
-                      enableListContinue
+                      placeholder="输入文字...（支持 # 标题、- 列表、[ ] 待办、**加粗**）"
                       enableFormatBar
                       onChange={(val) => {
                         onUpdateBoard({
