@@ -1369,7 +1369,7 @@ export const NotionLiveEditor: React.FC<NotionLiveEditorProps> = ({
         onMouseUp={updateToolbarState}
         onClick={handleClick}
         onPaste={handlePaste}
-        className={`w-full outline-none flex flex-col gap-1 break-words ${className}`}
+        className={`w-full outline-none flex flex-col gap-1 break-words cursor-text ${className}`}
       />
     </div>
   );

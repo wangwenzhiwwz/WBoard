@@ -14,7 +14,7 @@ interface StickyRichTextProps {
   className?: string;
   onToggleCheckbox?: (newText: string) => void;
   onReorderTodos?: (newText: string) => void;
-  onClickBlock?: (lineIndex: number) => void;
+  onDoubleClickBlock?: (lineIndex: number) => void;
 }
 
 interface InlineToken {
@@ -121,7 +121,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
   className = '',
   onToggleCheckbox,
   onReorderTodos,
-  onClickBlock,
+  onDoubleClickBlock,
 }) => {
   const lines = useMemo(() => text.split('\n'), [text]);
   // Dragging source line index and the current drop target line index.
@@ -172,8 +172,11 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
       {lines.map((rawLine, idx) => {
         const line = rawLine;
         const key = `l${idx}`;
-        const clickHandler = onClickBlock
-          ? () => onClickBlock(idx)
+        const clickHandler = onDoubleClickBlock
+          ? (e: React.MouseEvent) => {
+              e.stopPropagation();
+              onDoubleClickBlock(idx);
+            }
           : undefined;
 
         // Task checkbox: [ ] or [x]
@@ -187,7 +190,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              onClick={clickHandler}
+              onDoubleClick={clickHandler}
               className={`group/todo flex items-start gap-2 leading-relaxed rounded transition-colors ${
                 isOver ? 'bg-black/10' : ''
               } ${isDragging ? 'opacity-40' : ''}`}
@@ -260,7 +263,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              onClick={clickHandler}
+              onDoubleClick={clickHandler}
               className="flex items-start gap-2 leading-relaxed"
               style={{ paddingLeft: `${indent.length * 12}px` }}
             >
@@ -278,7 +281,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              onClick={clickHandler}
+              onDoubleClick={clickHandler}
               className="flex items-start gap-2 leading-relaxed"
               style={{ paddingLeft: `${indent.length * 12}px` }}
             >
@@ -293,7 +296,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
         // Divider
         if (/^---+$/.test(line.trim())) {
           return (
-            <div key={key} onClick={clickHandler} className="py-2 flex items-center">
+            <div key={key} onDoubleClick={clickHandler} className="py-2 flex items-center">
               <div className="h-px w-full bg-current opacity-20" />
             </div>
           );
@@ -305,7 +308,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
           return (
             <div
               key={key}
-              onClick={clickHandler}
+              onDoubleClick={clickHandler}
               className="border-l-[3px] border-current/40 pl-2.5 py-0.5 italic opacity-85 leading-relaxed"
             >
               {renderInline(quoteMatch[1], key)}
@@ -325,7 +328,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
               ? 'text-base font-bold leading-snug'
               : 'text-sm font-bold leading-snug';
           return (
-            <div key={key} onClick={clickHandler} className={cls}>
+            <div key={key} onDoubleClick={clickHandler} className={cls}>
               {renderInline(body, key)}
             </div>
           );
@@ -334,7 +337,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
         // Empty line — match single-line textarea height so editing never shifts vertically
         if (!line.trim()) {
           return (
-            <div key={key} onClick={clickHandler} className="leading-relaxed select-none">
+            <div key={key} onDoubleClick={clickHandler} className="leading-relaxed select-none">
               &nbsp;
             </div>
           );
@@ -342,7 +345,7 @@ export const StickyRichText: React.FC<StickyRichTextProps> = ({
 
         // Plain paragraph
         return (
-          <div key={key} onClick={clickHandler} className="leading-relaxed">
+          <div key={key} onDoubleClick={clickHandler} className="leading-relaxed">
             {renderInline(line, key)}
           </div>
         );

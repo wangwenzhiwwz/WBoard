@@ -5057,8 +5057,12 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     minHeight: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onMouseDown={(e) => {
+                    if (isEditing) e.preventDefault();
+                  }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
+                    setEditingBlockIndex(null);
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-shadow ${
@@ -5126,12 +5130,12 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         </div>
                       )}
                       <div
-                        className={`break-words ${tool === 'select' ? 'cursor-text' : ''} ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                        className={`break-words ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
                       >
                         {item.text ? (
                           <StickyRichText
                             text={item.text}
-                            onClickBlock={(lineIdx) => {
+                            onDoubleClickBlock={(lineIdx) => {
                               if (tool !== 'select') return;
                               setEditingBlockIndex(lineIdx);
                               startEditing(item.id);
@@ -5245,6 +5249,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         origH: item.height,
                       };
                     }}
+                    onDoubleClick={(e) => e.stopPropagation()}
                     title="拖拽调整便签大小"
                     className="absolute -bottom-1 -right-1 w-4 h-4 cursor-nwse-resize"
                   />
@@ -5279,11 +5284,17 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     color: quickTextColor,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
+                  onMouseDown={(e) => {
+                    if (isEditing) e.preventDefault();
+                  }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
+                    setEditingBlockIndex(null);
                     startEditing(item.id);
                   }}
                   className={`group absolute pointer-events-auto rounded-xl px-3 py-2 transition-shadow ${
+                    !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     item.hasBg
                       ? 'bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-sm'
                       : 'hover:bg-white/40 dark:hover:bg-white/10'
@@ -5296,6 +5307,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       value={item.text}
                       placeholder="输入文字...（支持 # 标题、- 列表、[ ] 待办、**加粗**）"
                       enableFormatBar
+                      initialLineIndex={editingBlockIndex}
                       onChange={(val) => {
                         onUpdateBoard({
                           ...board,
@@ -5328,6 +5340,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       {item.text ? (
                         <StickyRichText
                           text={item.text}
+                          onDoubleClickBlock={(lineIdx) => {
+                            if (tool !== 'select') return;
+                            setEditingBlockIndex(lineIdx);
+                            startEditing(item.id);
+                          }}
                           onToggleCheckbox={(nextText) =>
                             commitChange(
                               board.items.map((i) =>
