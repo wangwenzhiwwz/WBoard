@@ -103,7 +103,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
               target="_blank"
               rel="noreferrer noopener"
               onPointerDown={(e) => e.stopPropagation()}
-              className="underline decoration-current underline-offset-2 hover:opacity-70"
+              className="underline decoration-current underline-offset-2 hover:opacity-70 break-all"
             >
               {urls[j - 1]}
             </a>

@@ -256,7 +256,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
   }, [board.items]);
 
   const cardSurface = isDark
-    ? 'bg-slate-800/95 border-slate-700/80 text-slate-100 shadow-md'
+    ? 'bg-[#111114] border-zinc-800 text-zinc-100 shadow-md'
     : 'bg-white border-slate-200/90 text-slate-800 shadow-xs';
 
   const renderCardMenu = (itemId: string, overlay = false) => {
@@ -310,7 +310,7 @@ export const MobileBoardWaterfall: React.FC<MobileBoardWaterfallProps> = ({
         if (cardMenuId) setCardMenuId(null);
       }}
       className={`relative w-full h-full overflow-y-auto pt-20 pb-28 px-3 ${
-        isDark ? 'bg-[#0B1120]' : 'bg-[#F8FAFC]'
+        isDark ? 'bg-black' : 'bg-[#F8FAFC]'
       }`}
     >
       {cards.length === 0 ? (

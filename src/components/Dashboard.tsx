@@ -832,11 +832,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div
-      className="flex h-screen w-screen bg-[#F7F8FB] dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 overflow-hidden"
+      className="flex h-screen w-screen bg-[#F7F8FB] dark:bg-black text-slate-800 dark:text-zinc-100 overflow-hidden"
       onClick={() => setMenuOpenId(null)}
     >
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-r border-slate-200/70 dark:border-slate-700/70 flex-col justify-between shrink-0">
+      <aside className="hidden lg:flex w-64 bg-white/85 dark:bg-[#09090b]/95 backdrop-blur-xl border-r border-slate-200/70 dark:border-zinc-800/80 flex-col justify-between shrink-0">
         {sidebarContent}
       </aside>
 
@@ -865,7 +865,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           }}
         >
           <aside
-            className="w-full sm:w-[320px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-slate-700 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="w-full sm:w-[320px] bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-zinc-800 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {sidebarContent}
@@ -876,7 +876,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
-        <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <header className="h-16 bg-white/80 dark:bg-black/85 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0 max-w-md">
             <button
               onClick={() => setSidebarOpen(true)}

@@ -45,16 +45,23 @@ function measureLinePx(line: string, fontSize = 15, boldScale = 1): number {
   return px * boldScale;
 }
 
+function visibleLineText(line: string): string {
+  return line.replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g, '$1');
+}
+
 export function estimateNodeWidth(node: MindMapNodeItem): number {
   const isRoot = node.parentId === null;
   const fontSize = isRoot ? 17 : node.fontSize || 15;
   const boldScale = isRoot || node.bold ? 1.08 : 1.0;
   let text = node.text || (node.link ? node.link.replace(/^https?:\/\//i, '').split('/')[0] : '空白节点');
   if (node.emoji) text = node.emoji + ' ' + text;
-  const lines = text.split('\n');
+  const rawLines = text.split('\n');
+  const lines = rawLines.map(visibleLineText);
+  const hasBareUrl = lines.some((l) => /https?:\/\/|www\./i.test(l));
+  const maxAllowed = hasBareUrl ? 760 : 580;
   const maxLinePx = Math.max(...lines.map((l) => measureLinePx(l, fontSize, boldScale)), 32);
-  // Root has px-5 (40px) + border/safety; branch has px-2.5 (20px) + 2px safety
-  const pad = isRoot ? 46 : 22;
+  // Root has px-5 (40px) + border/safety; branch has px-2.5 (20px) + 6px safety
+  const pad = isRoot ? 48 : 26;
   let w = Math.ceil(maxLinePx + pad);
 
   // Tags / priority chips add horizontal footprint.
@@ -67,20 +74,20 @@ export function estimateNodeWidth(node: MindMapNodeItem): number {
     w = Math.max(w, 230);
   }
   if (isRoot) {
-    return Math.max(120, Math.min(580, w));
+    return Math.max(120, Math.min(maxAllowed, w));
   }
-  return Math.max(60, Math.min(580, w));
+  return Math.max(60, Math.min(maxAllowed, w));
 }
 
 export function estimateNodeHeight(node: MindMapNodeItem): number {
   const isRoot = node.parentId === null;
   const w = estimateNodeWidth(node);
-  const innerW = Math.max(32, w - (isRoot ? 44 : 20));
+  const innerW = Math.max(32, w - (isRoot ? 46 : 22));
   const fontSize = isRoot ? 17 : node.fontSize || 15;
   const boldScale = isRoot || node.bold ? 1.08 : 1.0;
   let text = node.text || (node.link ? node.link.replace(/^https?:\/\//i, '').split('/')[0] : ' ');
   if (node.emoji) text = node.emoji + ' ' + text;
-  const paragraphs = text.split('\n');
+  const paragraphs = text.split('\n').map(visibleLineText);
 
   let lines = 0;
   for (const p of paragraphs) {

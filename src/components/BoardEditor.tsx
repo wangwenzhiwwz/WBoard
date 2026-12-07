@@ -545,8 +545,8 @@ const MINDMAP_LINK_RE = /(\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<
 function renderMindMapRichText(text: string, isDarkBg: boolean): React.ReactNode {
   if (!text) return '空白节点';
   const linkClass = isDarkBg
-    ? 'underline underline-offset-2 text-sky-200 hover:text-white cursor-pointer'
-    : 'underline underline-offset-2 text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 cursor-pointer';
+    ? 'underline underline-offset-2 text-sky-200 hover:text-white cursor-pointer break-all'
+    : 'underline underline-offset-2 text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300 cursor-pointer break-all';
   const nodes: React.ReactNode[] = [];
   let last = 0;
   MINDMAP_LINK_RE.lastIndex = 0;
@@ -4748,7 +4748,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             onClick={(e) => e.stopPropagation()}
                             onPointerDown={(e) => e.stopPropagation()}
                             title={item.link}
-                            className={`underline underline-offset-2 cursor-pointer ${
+                            className={`underline underline-offset-2 cursor-pointer break-all ${
                               isRoot || Boolean(item.bgColor)
                                 ? 'text-sky-200 hover:text-white'
                                 : 'text-blue-600 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-300'

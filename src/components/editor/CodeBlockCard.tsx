@@ -184,7 +184,7 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
       onPointerDown={onPointerDown}
       className={`group/code absolute pointer-events-auto rounded-lg border transition-shadow select-none ${
         isDark
-          ? 'bg-[#1e1e24] border-[#32323c] text-slate-200 shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+          ? 'bg-[#0d0d10] border-[#27272a] text-zinc-200 shadow-[0_2px_12px_rgba(0,0,0,0.65)]'
           : 'bg-[#f7f6f3] border-[#e6e5e1] text-[#37352f] shadow-[0_1px_4px_rgba(15,15,15,0.06)]'
       } ${
         isSelected

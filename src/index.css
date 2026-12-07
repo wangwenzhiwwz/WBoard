@@ -34,13 +34,13 @@
 }
 
 .dark {
-  --wb-canvas-bg: #0B1120;
-  --wb-canvas-dot: #1E293B;
-  --wb-minimap-grid: #334155;
-  /* Dashboard board thumbnails follow the dark surface */
-  --wb-thumb-bg: #111827;
-  --wb-thumb-dot: #233043;
-  --wb-thumb-card: #1E293B;
+  --wb-canvas-bg: #000000;
+  --wb-canvas-dot: #1f1f24;
+  --wb-minimap-grid: #27272a;
+  /* Dashboard board thumbnails follow the pure-black dark surface */
+  --wb-thumb-bg: #050507;
+  --wb-thumb-dot: #1f1f24;
+  --wb-thumb-card: #121216;
 }
 
 .wb-brand-gradient {
@@ -61,14 +61,14 @@
 /* Frosted-glass surfaces for the editor toolbars and floating panels.
    Dark variant floats over the light canvas; light variant sits on neutral areas. */
 .glass-dark {
-  background-color: rgba(24, 26, 34, 0.74);
+  background-color: rgba(12, 12, 15, 0.86);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 18px 42px -14px rgba(15, 23, 42, 0.55),
-    0 6px 14px -8px rgba(15, 23, 42, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    0 18px 42px -14px rgba(0, 0, 0, 0.75),
+    0 6px 14px -8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glass-light {
@@ -82,15 +82,15 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-/* In dark mode every "light glass" surface becomes dark glass automatically,
+/* In dark mode every "light glass" surface becomes pure-black dark glass automatically,
    so toolbars / minimap / menus need no per-component overrides. */
 .dark .glass-light {
-  background-color: rgba(24, 26, 34, 0.74);
-  border-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(12, 12, 15, 0.86);
+  border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
-    0 16px 38px -14px rgba(0, 0, 0, 0.6),
-    0 4px 12px -6px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 16px 38px -14px rgba(0, 0, 0, 0.8),
+    0 4px 12px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 /* Custom subtle scrollbars */

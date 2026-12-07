@@ -633,7 +633,7 @@ export const TableCard: React.FC<TableCardProps> = ({
     }
   };
 
-  const borderColorClass = isDark ? 'border-[#373737]' : 'border-[#e9e9e7]';
+  const borderColorClass = isDark ? 'border-[#27272a]' : 'border-[#e9e9e7]';
 
   return (
     <div
@@ -645,7 +645,7 @@ export const TableCard: React.FC<TableCardProps> = ({
       onPointerDown={onPointerDown}
       className={`group/table absolute pointer-events-auto rounded-lg transition-shadow select-none ${
         isDark
-          ? 'bg-[#191919] text-[#ebebeb] shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+          ? 'bg-[#0c0c0e] text-[#ebebeb] shadow-[0_2px_12px_rgba(0,0,0,0.65)]'
           : 'bg-white text-[#37352f] shadow-[0_1px_4px_rgba(15,15,15,0.08)]'
       } ${
         isSelected
