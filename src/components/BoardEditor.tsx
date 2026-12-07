@@ -117,7 +117,6 @@ import { FlowNode } from './editor/FlowNode';
 import type { FlowDirection } from './editor/FlowNode';
 import { ImageCropOverlay } from './editor/ImageCropOverlay';
 import { StickyRichText } from './editor/StickyRichText';
-import { NotionNoteEditor } from './editor/NotionNoteEditor';
 import { FloatingToolbar } from './editor/FloatingToolbar';
 import { ListCard } from './editor/ListCard';
 import { Minimap } from './editor/Minimap';
@@ -532,12 +531,6 @@ function estimateItemHeight(item: BoardItem): number {
   if (item.type === 'table') return Math.max(120, 68 + item.rows.length * 36);
   if (item.type === 'code') return Math.max(120, 56 + (item.code || '').split('\n').length * 20);
   return item.height || 48;
-}
-
-function hasMarkdownSyntax(text: string): boolean {
-  return /(^|\n)\s*(#{1,3}\s+|[-*•]\s+|\d+\.\s+|\[[ xX]\]\s+|> )|\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\(https?:\/\//.test(
-    text
-  );
 }
 
 const MINDMAP_LINK_RE = /(\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+))/g;
@@ -5029,7 +5022,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     e.stopPropagation();
                     startEditing(item.id);
                   }}
-                  className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-all ${
+                  className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-shadow ${
                     isSelected
                       ? 'ring-[1.5px] ring-sky-500/80 shadow-[0_0_0_3px_rgba(14,165,233,0.12),0_4px_12px_rgba(0,0,0,0.06)]'
                       : item.pinned
@@ -5054,20 +5047,28 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     </div>
                   )}
                   {isEditing ? (
-                    <NotionNoteEditor
-                      value={item.text}
-                      initialBlockIndex={editingBlockIndex}
-                      className={`${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
-                      onChange={(val) => {
-                        onUpdateBoard({
-                          ...board,
-                          items: board.items.map((i) =>
-                            i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
-                          ),
-                        });
-                      }}
-                      onFinish={() => finishEditing(item.id)}
-                    />
+                    <div className="flex-1 min-h-0">
+                      <AutoSizeTextarea
+                        value={item.text}
+                        placeholder="输入内容...（支持选中多行调整格式）"
+                        enableListContinue
+                        enableFormatBar
+                        initialLineIndex={editingBlockIndex}
+                        className={`leading-relaxed ${stickyTextClass} ${stickyAlignClass} ${stickyStyleClass}`}
+                        onChange={(val) => {
+                          onUpdateBoard({
+                            ...board,
+                            items: board.items.map((i) =>
+                              i.id === item.id && i.type === 'sticky' ? { ...i, text: val } : i
+                            ),
+                          });
+                        }}
+                        onBlur={() => finishEditing(item.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') finishEditing(item.id);
+                        }}
+                      />
+                    </div>
                   ) : (
                     <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-y-auto">
                       {item.title && (
@@ -5244,48 +5245,36 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }`}
                 >
                   {isEditing ? (
-                    <div className="flex flex-col gap-2">
-                      <AutoSizeTextarea
-                        value={item.text}
-                        placeholder="输入文字...（支持 Markdown）"
-                        enableListContinue
-                        onChange={(val) => {
-                          onUpdateBoard({
-                            ...board,
-                            items: board.items.map((i) =>
-                              i.id === item.id && i.type === 'text' ? { ...i, text: val } : i
-                            ),
-                          });
-                        }}
-                        onBlur={() => {
-                          if (
-                            !item.text.trim() &&
-                            Date.now() - editStartedAtRef.current > 200
-                          ) {
-                            setEditingId(null);
-                            preEditSnapshotRef.current = null;
-                            deleteItem(item.id);
-                          } else {
-                            finishEditing(item.id);
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') finishEditing(item.id);
-                        }}
-                        className={`leading-normal ${textStyleClass} ${textAlignClass}`}
-                      />
-                      {hasMarkdownSyntax(item.text) && (
-                        <div
-                          onMouseDown={(e) => e.preventDefault()}
-                          className={`pt-2 border-t border-dashed border-slate-300/70 dark:border-slate-600/70 leading-normal break-words ${textStyleClass} ${textAlignClass}`}
-                        >
-                          <div className="text-[10px] font-semibold uppercase tracking-wider opacity-45 mb-1 select-none">
-                            实时预览
-                          </div>
-                          <StickyRichText text={item.text} />
-                        </div>
-                      )}
-                    </div>
+                    <AutoSizeTextarea
+                      value={item.text}
+                      placeholder="输入文字...（支持选中多行调整格式）"
+                      enableListContinue
+                      enableFormatBar
+                      onChange={(val) => {
+                        onUpdateBoard({
+                          ...board,
+                          items: board.items.map((i) =>
+                            i.id === item.id && i.type === 'text' ? { ...i, text: val } : i
+                          ),
+                        });
+                      }}
+                      onBlur={() => {
+                        if (
+                          !item.text.trim() &&
+                          Date.now() - editStartedAtRef.current > 200
+                        ) {
+                          setEditingId(null);
+                          preEditSnapshotRef.current = null;
+                          deleteItem(item.id);
+                        } else {
+                          finishEditing(item.id);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') finishEditing(item.id);
+                      }}
+                      className={`leading-normal ${textStyleClass} ${textAlignClass}`}
+                    />
                   ) : (
                     <div
                       className={`leading-normal break-words ${textStyleClass} ${textAlignClass}`}
