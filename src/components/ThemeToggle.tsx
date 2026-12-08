@@ -41,7 +41,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
 
   const triggerClass = dark
     ? 'p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer'
-    : 'p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700/60';
+    : 'p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-700/60';
 
   const menuClass = dark
     ? 'glass-dark absolute right-0 top-full mt-2 w-36 rounded-xl p-1.5 z-50'
@@ -82,7 +82,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                       : 'bg-violet-50 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200'
                     : dark
                     ? 'text-slate-300 hover:bg-white/10'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-neutral-300 dark:hover:bg-neutral-700/60'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

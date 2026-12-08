@@ -12,7 +12,7 @@ export const BoardThumbnail: React.FC<BoardThumbnailProps> = ({ board }) => {
   const allItems = board.items;
   if (allItems.length === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-slate-50/70 dark:bg-slate-800/40 text-slate-300 dark:text-slate-600 text-xs">
+      <div className="w-full h-full flex items-center justify-center bg-slate-50/70 dark:bg-neutral-800/40 text-slate-300 dark:text-neutral-600 text-xs">
         空白画板
       </div>
     );

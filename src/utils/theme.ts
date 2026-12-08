@@ -255,7 +255,7 @@ const THEME_PALETTES: Record<
     { stroke: '#FBBF24', rootBg: '#B45309', rootText: '#FFFFFF', bg: '#78350F', text: '#FEF3C7' },
     { stroke: '#FB7185', rootBg: '#BE123C', rootText: '#FFFFFF', bg: '#881337', text: '#FFE4E6' },
     { stroke: '#818CF8', rootBg: '#3730A3', rootText: '#FFFFFF', bg: '#312E81', text: '#E0E7FF' },
-    { stroke: '#94A3B8', rootBg: '#334155', rootText: '#FFFFFF', bg: '#1E293B', text: '#F1F5F9' },
+    { stroke: '#A3A3A3', rootBg: '#262626', rootText: '#FFFFFF', bg: '#171717', text: '#F5F5F5' },
   ],
 };
 

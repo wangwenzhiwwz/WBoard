@@ -455,21 +455,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const sidebarContent = (
     <>
       <div className="flex-1 min-h-0 overflow-y-auto pb-3">
-        <div className="relative h-16 px-4 lg:px-5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 overflow-hidden shrink-0">
+        <div className="relative h-16 px-4 lg:px-5 flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 overflow-hidden shrink-0">
           <div className="absolute -left-6 -top-10 w-28 h-24 wb-brand-gradient opacity-[0.12] blur-2xl rounded-full pointer-events-none" />
           <div className="relative flex items-center gap-3">
             <BrandLogo size={34} />
             <div>
-              <div className="font-bold text-slate-900 dark:text-slate-50 text-base leading-tight tracking-tight">
+              <div className="font-bold text-slate-900 dark:text-neutral-50 text-base leading-tight tracking-tight">
                 W<span className="wb-brand-text">Board</span>
               </div>
-              <div className="text-[11px] text-slate-400 dark:text-slate-500">思维导图 & 自由白板</div>
+              <div className="text-[11px] text-slate-400 dark:text-neutral-500">思维导图 & 自由白板</div>
             </div>
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
             aria-label="关闭侧边栏"
-            className="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 dark:text-neutral-500 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -504,14 +504,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'all' && activeFolder === null
                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
+                : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-neutral-800/80'
             } ${dragOverFolder === '__root__' ? 'ring-2 ring-rose-400' : ''}`}
           >
             <span className="flex items-center gap-2.5">
               <FolderOpen className="w-4 h-4" />
               全部画板
             </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400">
               {activeBoards.length}
             </span>
           </button>
@@ -524,14 +524,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'starred'
                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:bg-slate-800/80'
+                : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100/80 dark:bg-neutral-800/80'
             }`}
           >
             <span className="flex items-center gap-2.5">
               <Star className="w-4 h-4" />
               已加星标
             </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400">
               {starredBoards.length}
             </span>
           </button>
@@ -544,14 +544,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'templates'
                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:bg-slate-800/80'
+                : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100/80 dark:bg-neutral-800/80'
             }`}
           >
             <span className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4" />
               模板中心
             </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400">
               {templates.length}
             </span>
           </button>
@@ -564,7 +564,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
               activeTab === 'trash'
                 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:bg-slate-800/80'
+                : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100/80 dark:bg-neutral-800/80'
             }`}
           >
             <span className="flex items-center gap-2.5">
@@ -582,7 +582,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         {/* Folders Section */}
         <div className="mt-5 px-3">
           <div className="flex items-center justify-between px-2 mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
               文件夹
             </span>
             <button
@@ -621,7 +621,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               if (e.key === 'Enter') handleCommitRenameFolder(folder);
                               if (e.key === 'Escape') setRenamingFolder(null);
                             }}
-                            className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-rose-300 bg-white dark:bg-slate-900 text-xs focus:outline-none"
+                            className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-rose-300 bg-white dark:bg-neutral-900 text-xs focus:outline-none"
                           />
                           <button
                             onClick={() => handleCommitRenameFolder(folder)}
@@ -650,7 +650,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           className={`group/fld flex items-center justify-between pr-2 py-2 lg:py-1.5 rounded-xl text-[13px] lg:text-xs font-medium transition cursor-pointer ${
                             isSelected
                               ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80'
+                              : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100/80 dark:hover:bg-neutral-800/80'
                           } ${dragOverFolder === folder ? 'ring-2 ring-rose-400 bg-rose-50/80 dark:bg-rose-500/20' : ''}`}
                         >
                           <span className="flex items-center gap-1.5 min-w-0">
@@ -687,7 +687,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   openNewFolderModal(folder);
                                 }}
                                 title="新建子文件夹"
-                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-neutral-700 text-slate-400 hover:text-rose-600 cursor-pointer"
                               >
                                 <Plus className="w-3 h-3" />
                               </button>
@@ -698,7 +698,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   setRenameFolderValue(name);
                                 }}
                                 title="重命名文件夹"
-                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-neutral-700 text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 cursor-pointer"
                               >
                                 <Pencil className="w-3 h-3" />
                               </button>
@@ -708,12 +708,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   handleRemoveFolder(folder);
                                 }}
                                 title="删除文件夹（保留画板）"
-                                className="p-0.5 rounded hover:bg-white dark:hover:bg-slate-700 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                className="p-0.5 rounded hover:bg-white dark:hover:bg-neutral-700 text-slate-400 hover:text-rose-600 cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 lg:group-hover/fld:hidden">
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400 lg:group-hover/fld:hidden">
                               {count}
                             </span>
                             <button
@@ -741,7 +741,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               setSidebarFolderMenu(null);
                               openNewFolderModal(folder);
                             }}
-                            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1"
+                            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 dark:bg-neutral-800 text-[11px] font-medium text-slate-600 dark:text-neutral-300 flex items-center justify-center gap-1"
                           >
                             <Plus className="w-3 h-3" />
                             子文件夹
@@ -753,7 +753,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               setRenamingFolder(folder);
                               setRenameFolderValue(name);
                             }}
-                            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1"
+                            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 dark:bg-neutral-800 text-[11px] font-medium text-slate-600 dark:text-neutral-300 flex items-center justify-center gap-1"
                           >
                             <Pencil className="w-3 h-3" />
                             重命名
@@ -777,7 +777,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               return renderTree(null, 0);
             })()}
             {allFolders.length === 0 && (
-              <div className="px-3 py-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+              <div className="px-3 py-1.5 text-[11px] text-slate-400 dark:text-neutral-500">
                 点击右上角 + 新建文件夹
               </div>
             )}
@@ -786,7 +786,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Footer Backup & Storage */}
-      <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+      <div className="p-4 border-t border-slate-100 dark:border-neutral-800 space-y-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -810,20 +810,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             导入
           </button>
           <button
             onClick={handleExportAllBackup}
-            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             全量备份
           </button>
         </div>
-        <div className="text-[11px] text-center text-slate-400 dark:text-slate-500">
+        <div className="text-[11px] text-center text-slate-400 dark:text-neutral-500">
           本地缓存 · 已用 {storageSizeText}
         </div>
       </div>
@@ -832,11 +832,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div
-      className="flex h-screen w-screen bg-[#F7F8FB] dark:bg-black text-slate-800 dark:text-zinc-100 overflow-hidden"
+      className="flex h-screen w-screen bg-[#F7F8FB] dark:bg-black text-slate-800 dark:text-neutral-100 overflow-hidden"
       onClick={() => setMenuOpenId(null)}
     >
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 bg-white/85 dark:bg-[#09090b]/95 backdrop-blur-xl border-r border-slate-200/70 dark:border-zinc-800/80 flex-col justify-between shrink-0">
+      <aside className="hidden lg:flex w-64 bg-white/85 dark:bg-[#080808]/95 backdrop-blur-xl border-r border-slate-200/70 dark:border-neutral-800/80 flex-col justify-between shrink-0">
         {sidebarContent}
       </aside>
 
@@ -865,7 +865,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           }}
         >
           <aside
-            className="w-full sm:w-[320px] bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-zinc-800 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="w-full sm:w-[320px] bg-white/95 dark:bg-[#080808]/95 backdrop-blur-xl h-full border-r border-slate-200 dark:border-neutral-800 flex flex-col justify-between shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {sidebarContent}
@@ -876,23 +876,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
-        <header className="h-16 bg-white/80 dark:bg-black/85 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <header className="h-16 bg-white/80 dark:bg-black/85 backdrop-blur-md border-b border-slate-200/80 dark:border-neutral-800/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0 max-w-md">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer shrink-0"
               title="打开菜单"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索画板名称或描述..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-transparent focus:bg-white dark:bg-slate-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-500/20 focus:outline-none text-sm transition"
+                className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100/80 dark:bg-neutral-800/80 border border-transparent focus:bg-white dark:bg-neutral-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-500/20 focus:outline-none text-sm transition"
               />
             </div>
           </div>
@@ -900,14 +900,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="flex items-center gap-2.5 shrink-0 ml-auto">
             {activeTab !== 'templates' && activeTab !== 'trash' && (
               /* Grid / List View Switch */
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <div className="flex items-center bg-slate-100 dark:bg-neutral-800 p-1 rounded-xl">
                 <button
                   onClick={() => setViewMode('grid')}
                   title="网格视图"
                   className={`p-1.5 rounded-lg transition cursor-pointer ${
                     viewMode === 'grid'
-                      ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100'
+                      ? 'bg-white dark:bg-neutral-900 text-rose-600 shadow-xs'
+                      : 'text-slate-500 dark:text-neutral-400 hover:text-slate-800 dark:text-neutral-100'
                   }`}
                 >
                   <LayoutGrid className="w-4 h-4" />
@@ -917,8 +917,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   title="列表视图"
                   className={`p-1.5 rounded-lg transition cursor-pointer ${
                     viewMode === 'list'
-                      ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100'
+                      ? 'bg-white dark:bg-neutral-900 text-rose-600 shadow-xs'
+                      : 'text-slate-500 dark:text-neutral-400 hover:text-slate-800 dark:text-neutral-100'
                   }`}
                 >
                   <List className="w-4 h-4" />
@@ -937,11 +937,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="wb-brand-gradient inline-block w-6 h-1 rounded-full" />
-                  <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                  <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-neutral-500">
                     {activeTab === 'all' ? 'My Workspace' : activeTab === 'starred' ? 'Favorites' : activeTab === 'templates' ? 'Templates' : 'Trash'}
                   </span>
                 </div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight flex flex-wrap items-center gap-1.5">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-neutral-50 tracking-tight flex flex-wrap items-center gap-1.5">
                   {activeTab === 'all' && activeFolder ? (
                     <>
                       <button
@@ -952,7 +952,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         }}
                         onDragLeave={() => setDragOverFolder(null)}
                         onDrop={(e) => handleDropBoardToFolder(e, undefined)}
-                        className={`text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer rounded-lg px-1.5 py-0.5 ${
+                        className={`text-slate-400 dark:text-neutral-500 hover:text-slate-800 dark:hover:text-neutral-200 transition cursor-pointer rounded-lg px-1.5 py-0.5 ${
                           dragOverFolder === '__root__' ? 'ring-2 ring-rose-400 bg-rose-50' : ''
                         }`}
                       >
@@ -974,8 +974,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               onDrop={(e) => handleDropBoardToFolder(e, segPath)}
                               className={`inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 transition cursor-pointer ${
                                 isLast
-                                  ? 'text-slate-900 dark:text-slate-50'
-                                  : 'text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                                  ? 'text-slate-900 dark:text-neutral-50'
+                                  : 'text-slate-400 dark:text-neutral-500 hover:text-slate-800 dark:hover:text-neutral-200'
                               } ${dragOverFolder === segPath ? 'ring-2 ring-rose-400 bg-rose-50' : ''}`}
                             >
                               {isLast && <FolderOpen className="w-5 h-5 text-amber-500 shrink-0" />}
@@ -994,7 +994,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </>
                   )}
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">
                   {activeTab === 'templates'
                     ? '选择模板快速新建画板，或新增、编辑自定义模板'
                     : activeTab === 'trash'
@@ -1009,7 +1009,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => openNewFolderModal(activeFolder)}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer transition"
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-200 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer transition"
                   >
                     <FolderPlus className="w-4 h-4 text-amber-500" />
                     {activeFolder ? '新建子文件夹' : '新建文件夹'}
@@ -1050,7 +1050,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {/* Whimsical-style Folder Cards Grid for current directory */}
             {activeTab === 'all' && !searchQuery.trim() && currentSubfolders.length > 0 && (
               <div className="mb-6">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500 mb-2.5">
                   文件夹 ({currentSubfolders.length})
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
@@ -1079,10 +1079,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         }}
                         onDragLeave={() => setDragOverFolder(null)}
                         onDrop={(e) => handleDropBoardToFolder(e, folder)}
-                        className={`group/fc relative flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border bg-white dark:bg-slate-900 transition-all cursor-pointer ${
+                        className={`group/fc relative flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border bg-white dark:bg-neutral-900 transition-all cursor-pointer ${
                           dragOverFolder === folder
                             ? 'border-rose-400 bg-rose-50/80 dark:bg-rose-500/20 ring-2 ring-rose-300'
-                            : 'border-slate-200/90 dark:border-slate-700/70 hover:border-amber-300 dark:hover:border-amber-500/50 hover:shadow-md'
+                            : 'border-slate-200/90 dark:border-neutral-700/70 hover:border-amber-300 dark:hover:border-amber-500/50 hover:shadow-md'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1103,7 +1103,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     if (e.key === 'Enter') handleCommitRenameFolder(folder);
                                     if (e.key === 'Escape') setRenamingCardFolder(null);
                                   }}
-                                  className="w-full px-2 py-1 text-xs border border-rose-400 rounded-lg bg-white dark:bg-slate-800 focus:outline-none"
+                                  className="w-full px-2 py-1 text-xs border border-rose-400 rounded-lg bg-white dark:bg-neutral-800 focus:outline-none"
                                 />
                                 <button
                                   onClick={() => handleCommitRenameFolder(folder)}
@@ -1114,10 +1114,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               </div>
                             ) : (
                               <>
-                                <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">
+                                <div className="font-semibold text-sm text-slate-800 dark:text-neutral-100 truncate">
                                   {name}
                                 </div>
-                                <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                                <div className="text-[11px] text-slate-400 dark:text-neutral-500">
                                   {count} 个画板
                                 </div>
                               </>
@@ -1130,20 +1130,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         >
                           <button
                             onClick={() => setFolderMenuOpen(isMenuOpen ? null : folder)}
-                            className={`p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
+                            className={`p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 transition cursor-pointer ${
                               isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover/fc:opacity-100'
                             }`}
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
                           {isMenuOpen && (
-                            <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30 text-xs">
+                            <div className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-neutral-900 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-1.5 z-30 text-xs">
                               <button
                                 onClick={() => {
                                   setFolderMenuOpen(null);
                                   openNewFolderModal(folder);
                                 }}
-                                className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                               >
                                 <FolderPlus className="w-3.5 h-3.5 text-amber-500" />
                                 新建子文件夹
@@ -1154,12 +1154,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   setRenamingCardFolder(folder);
                                   setRenameFolderValue(name);
                                 }}
-                                className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                                 重命名
                               </button>
-                              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                              <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
                               <button
                                 onClick={() => {
                                   setFolderMenuOpen(null);
@@ -1181,13 +1181,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
             )}
 
             {activeTab === 'templates' && templates.length === 0 ? (
-              <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-16 text-center">
-                <div className="relative w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto mb-4">
+              <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-sm rounded-2xl border border-dashed border-slate-300 dark:border-neutral-600 p-16 text-center">
+                <div className="relative w-14 h-14 rounded-2xl bg-slate-100 dark:bg-neutral-800 text-slate-400 dark:text-neutral-500 flex items-center justify-center mx-auto mb-4">
                   <span className="absolute -inset-1 wb-brand-gradient opacity-20 blur-lg rounded-2xl" />
                   <LayoutTemplate className="relative w-6 h-6" />
                 </div>
-                <div className="text-slate-700 dark:text-slate-200 font-medium mb-1">还没有自定义模板</div>
-                <div className="text-slate-400 dark:text-slate-500 text-sm mb-5">
+                <div className="text-slate-700 dark:text-neutral-200 font-medium mb-1">还没有自定义模板</div>
+                <div className="text-slate-400 dark:text-neutral-500 text-sm mb-5">
                   点击右上角「新建模板」，或把任意画板「存为模板」以便反复复用
                 </div>
               </div>
@@ -1209,9 +1209,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <div
                       key={tpl.id}
                       onClick={() => onCreateFromTemplate(tpl.id)}
-                      className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/70 overflow-hidden hover:shadow-xl hover:shadow-rose-200/40 dark:hover:shadow-black/40 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-rose-500/50 transition-all duration-200 cursor-pointer flex flex-col"
+                      className="group bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200/90 dark:border-neutral-700/70 overflow-hidden hover:shadow-xl hover:shadow-rose-200/40 dark:hover:shadow-black/40 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-rose-500/50 transition-all duration-200 cursor-pointer flex flex-col"
                     >
-                      <div className="h-40 border-b border-slate-100 dark:border-slate-800 relative overflow-hidden bg-slate-50 dark:bg-slate-800/60">
+                      <div className="h-40 border-b border-slate-100 dark:border-neutral-800 relative overflow-hidden bg-slate-50 dark:bg-neutral-800/60">
                         <BoardThumbnail board={previewBoard} />
                         <div
                           className="absolute top-3 right-3 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
@@ -1220,7 +1220,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <button
                             onClick={() => onEditTemplate(tpl.id)}
                             title="编辑模板内容"
-                            className="px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 hover:bg-rose-50 text-slate-700 dark:text-slate-200 hover:text-rose-600 border border-slate-200 dark:border-slate-700 shadow-xs text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-white/95 dark:bg-neutral-900/95 hover:bg-rose-50 text-slate-700 dark:text-neutral-200 hover:text-rose-600 border border-slate-200 dark:border-neutral-700 shadow-xs text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             编辑
@@ -1228,7 +1228,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <button
                             onClick={() => onDeleteTemplate(tpl.id)}
                             title="删除模板"
-                            className="p-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 hover:bg-rose-50 dark:bg-rose-950/40 text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-slate-700 shadow-xs cursor-pointer"
+                            className="p-1.5 rounded-lg bg-white/95 dark:bg-neutral-900/95 hover:bg-rose-50 dark:bg-rose-950/40 text-slate-500 dark:text-neutral-400 hover:text-rose-600 border border-slate-200 dark:border-neutral-700 shadow-xs cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1236,10 +1236,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </div>
                       <div className="p-5 flex-1 flex flex-col justify-between">
                         <div>
-                          <h3 className="font-semibold text-slate-900 dark:text-slate-50 text-base mb-1.5">
+                          <h3 className="font-semibold text-slate-900 dark:text-neutral-50 text-base mb-1.5">
                             {tpl.title}
                           </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          <p className="text-xs text-slate-500 dark:text-neutral-400 leading-relaxed">
                             {tpl.description}
                           </p>
                         </div>
@@ -1247,7 +1247,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <span className="text-xs font-medium text-rose-600 group-hover:translate-x-1 transition inline-flex items-center gap-1">
                             使用此模板创建 →
                           </span>
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          <span className="text-[11px] text-slate-400 dark:text-neutral-500">
                             {tpl.items.length} 个元素
                           </span>
                         </div>
@@ -1257,13 +1257,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 })}
               </div>
             ) : currentSubfolders.length === 0 && filteredBoards.length === 0 ? (
-              <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-16 text-center">
-                <div className="relative w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto mb-4">
+              <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-sm rounded-2xl border border-dashed border-slate-300 dark:border-neutral-600 p-16 text-center">
+                <div className="relative w-14 h-14 rounded-2xl bg-slate-100 dark:bg-neutral-800 text-slate-400 dark:text-neutral-500 flex items-center justify-center mx-auto mb-4">
                   <span className="absolute -inset-1 wb-brand-gradient opacity-20 blur-lg rounded-2xl" />
                   <FolderOpen className="relative w-6 h-6" />
                 </div>
-                <div className="text-slate-700 dark:text-slate-200 font-medium mb-1">暂无画板</div>
-                <div className="text-slate-400 dark:text-slate-500 text-sm mb-5">
+                <div className="text-slate-700 dark:text-neutral-200 font-medium mb-1">暂无画板</div>
+                <div className="text-slate-400 dark:text-neutral-500 text-sm mb-5">
                   {searchQuery
                     ? '没有找到匹配的画板，换个关键词试试'
                     : activeTab === 'trash'
@@ -1298,11 +1298,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           onOpenBoard(board.id);
                         }
                       }}
-                      className={`group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/70 overflow-visible hover:shadow-xl hover:shadow-rose-200/40 dark:hover:shadow-black/40 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-rose-500/50 transition-all duration-200 flex flex-col ${
+                      className={`group bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200/90 dark:border-neutral-700/70 overflow-visible hover:shadow-xl hover:shadow-rose-200/40 dark:hover:shadow-black/40 hover:-translate-y-0.5 hover:border-rose-300 dark:hover:border-rose-500/50 transition-all duration-200 flex flex-col ${
                         board.trashed ? 'opacity-80' : 'cursor-pointer'
                       }`}
                     >
-                      <div className="h-44 rounded-t-2xl overflow-hidden border-b border-slate-100 dark:border-slate-800 relative bg-slate-50 dark:bg-slate-800/60">
+                      <div className="h-44 rounded-t-2xl overflow-hidden border-b border-slate-100 dark:border-neutral-800 relative bg-slate-50 dark:bg-neutral-800/60">
                         <BoardThumbnail board={board} />
 
                         {!board.trashed && (
@@ -1315,7 +1315,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             className={`absolute top-3 right-3 p-1.5 rounded-lg backdrop-blur-md transition cursor-pointer ${
                               board.starred
                                 ? 'bg-amber-50/90 text-amber-500 shadow-xs'
-                                : 'bg-white/85 dark:bg-slate-900/85 text-slate-400 dark:text-slate-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:text-amber-500 hover:bg-amber-50/90'
+                                : 'bg-white/85 dark:bg-neutral-900/85 text-slate-400 dark:text-neutral-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:text-amber-500 hover:bg-amber-50/90'
                             }`}
                           >
                             <Star
@@ -1352,17 +1352,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               </button>
                               <button
                                 onClick={() => setRenamingId(null)}
-                                className="p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:bg-slate-800 rounded"
+                                className="p-1 text-slate-400 dark:text-neutral-500 hover:bg-slate-100 dark:bg-neutral-800 rounded"
                               >
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
-                            <h3 className="font-semibold text-slate-900 dark:text-slate-50 text-base truncate">
+                            <h3 className="font-semibold text-slate-900 dark:text-neutral-50 text-base truncate">
                               {board.title}
                             </h3>
                           )}
-                          <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 dark:text-neutral-400">
                             <span>{board.items.length} 个元素</span>
                             <span>·</span>
                             <span>{formatRelativeTime(board.updatedAt)}</span>
@@ -1383,18 +1383,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onClick={() =>
                               setMenuOpenId(menuOpenId === board.id ? null : board.id)
                             }
-                            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 dark:text-neutral-500 hover:text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 transition cursor-pointer"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
 
                           {menuOpenId === board.id && (
-                            <div className="absolute right-0 bottom-full mb-1 w-40 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30 text-xs">
+                            <div className="absolute right-0 bottom-full mb-1 w-40 bg-white dark:bg-neutral-900 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-1.5 z-30 text-xs">
                               {!board.trashed ? (
                                 <>
                                   <button
                                     onClick={() => startRename(board)}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-slate-900 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-neutral-900 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     重命名
@@ -1404,7 +1404,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                       onDuplicateBoard(board.id);
                                       setMenuOpenId(null);
                                     }}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-slate-900 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-neutral-900 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                                   >
                                     <Copy className="w-3.5 h-3.5" />
                                     创建副本
@@ -1414,7 +1414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                       onSaveAsTemplate(board.id);
                                       setMenuOpenId(null);
                                     }}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-rose-600 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-rose-600 cursor-pointer"
                                   >
                                     <Sparkles className="w-3.5 h-3.5" />
                                     存为模板
@@ -1426,7 +1426,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                           moveSubmenuBoardId === board.id ? null : board.id
                                         )
                                       }
-                                      className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                      className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center justify-between gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                                     >
                                       <span className="flex items-center gap-2">
                                         <FolderInput className="w-3.5 h-3.5" />
@@ -1434,7 +1434,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                       </span>
                                     </button>
                                     {moveSubmenuBoardId === board.id && (
-                                      <div className="mx-1.5 mb-1 rounded-lg border border-slate-100 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/90 py-1 max-h-36 overflow-y-auto">
+                                      <div className="mx-1.5 mb-1 rounded-lg border border-slate-100 dark:border-neutral-700 bg-slate-50/90 dark:bg-neutral-800/90 py-1 max-h-36 overflow-y-auto">
                                         {board.folder && (
                                           <button
                                             onClick={() => {
@@ -1443,7 +1443,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                               setMenuOpenId(null);
                                               onNotify?.('已移出文件夹', 'info');
                                             }}
-                                            className="w-full px-2.5 py-1.5 text-left text-[11px] text-slate-500 hover:bg-white dark:hover:bg-slate-700 cursor-pointer"
+                                            className="w-full px-2.5 py-1.5 text-left text-[11px] text-slate-500 hover:bg-white dark:hover:bg-neutral-700 cursor-pointer"
                                           >
                                             移出文件夹（根目录）
                                           </button>
@@ -1457,10 +1457,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                               setMenuOpenId(null);
                                               onNotify?.(`已移入「${f}」`, 'success');
                                             }}
-                                            className={`w-full px-2.5 py-1.5 text-left text-[11px] flex items-center justify-between hover:bg-white dark:hover:bg-slate-700 cursor-pointer ${
+                                            className={`w-full px-2.5 py-1.5 text-left text-[11px] flex items-center justify-between hover:bg-white dark:hover:bg-neutral-700 cursor-pointer ${
                                               board.folder === f
                                                 ? 'text-rose-600 font-semibold'
-                                                : 'text-slate-700 dark:text-slate-200'
+                                                : 'text-slate-700 dark:text-neutral-200'
                                             }`}
                                           >
                                             <span className="truncate flex items-center gap-1.5">
@@ -1481,7 +1481,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                             setMenuOpenId(null);
                                             openNewFolderModal(activeFolder, board.id);
                                           }}
-                                          className="w-full px-2.5 py-1.5 text-left text-[11px] text-rose-600 font-medium hover:bg-white dark:hover:bg-slate-700 flex items-center gap-1.5 border-t border-slate-200/70 dark:border-slate-700 mt-1 pt-1.5 cursor-pointer"
+                                          className="w-full px-2.5 py-1.5 text-left text-[11px] text-rose-600 font-medium hover:bg-white dark:hover:bg-neutral-700 flex items-center gap-1.5 border-t border-slate-200/70 dark:border-neutral-700 mt-1 pt-1.5 cursor-pointer"
                                         >
                                           <FolderPlus className="w-3 h-3 shrink-0" />
                                           新建文件夹并移入
@@ -1489,7 +1489,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                       </div>
                                     )}
                                   </div>
-                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                                  <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
                                   <button
                                     onClick={() => {
                                       onTrashBoard(board.id);
@@ -1508,7 +1508,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                       onRestoreBoard(board.id);
                                       setMenuOpenId(null);
                                     }}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-slate-900 flex items-center gap-2 text-emerald-600 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-neutral-900 flex items-center gap-2 text-emerald-600 cursor-pointer"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     恢复画板
@@ -1534,23 +1534,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 })}
               </div>
             ) : (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 divide-y divide-slate-100 overflow-hidden">
+              <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200/90 divide-y divide-slate-100 overflow-hidden">
                 {filteredBoards.map((board) => {
                   return (
                     <div
                       key={board.id}
                       onClick={() => !board.trashed && onOpenBoard(board.id)}
-                      className="px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 dark:bg-slate-900/80 transition cursor-pointer"
+                      className="px-5 py-3.5 flex items-center justify-between hover:bg-slate-50/80 dark:bg-neutral-900/80 transition cursor-pointer"
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-16 h-11 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
+                        <div className="w-16 h-11 rounded-lg overflow-hidden border border-slate-200 dark:border-neutral-700 shrink-0">
                           <BoardThumbnail board={board} />
                         </div>
                         <div className="min-w-0">
-                          <div className="font-medium text-slate-900 dark:text-slate-50 text-sm truncate">
+                          <div className="font-medium text-slate-900 dark:text-neutral-50 text-sm truncate">
                             {board.title}
                           </div>
-                          <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                          <div className="text-xs text-slate-400 dark:text-neutral-500 mt-0.5">
                             {board.items.length} 个元素 · 更新于{' '}
                             {formatRelativeTime(board.updatedAt)}
                           </div>
@@ -1568,7 +1568,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               className={`p-1.5 rounded-lg transition cursor-pointer ${
                                 board.starred
                                   ? 'text-amber-500'
-                                  : 'text-slate-300 dark:text-slate-600 hover:text-amber-500'
+                                  : 'text-slate-300 dark:text-neutral-600 hover:text-amber-500'
                               }`}
                             >
                               <Star
@@ -1578,7 +1578,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             </button>
                             <button
                               onClick={() => onTrashBoard(board.id)}
-                              className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 transition cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-neutral-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 transition cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1616,16 +1616,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onClick={() => setShowNewModal(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-6"
+            className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-neutral-700 w-full max-w-md p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50 mb-1">新建画板</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-50 mb-1">新建画板</h2>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">
               新建后即可在同一画布中自由混排思维导图、便签、文字、图片与视频。
             </p>
             <form onSubmit={handleCreateSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                   画板名称
                 </label>
                 <input
@@ -1634,19 +1634,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="例如：新产品功能拆解..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-rose-500 focus:outline-none text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:border-rose-500 focus:outline-none text-sm"
                 />
               </div>
 
               {allFolders.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                     所属文件夹
                   </label>
                   <select
                     value={newBoardFolder}
                     onChange={(e) => setNewBoardFolder(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-rose-500 focus:outline-none text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-slate-700 dark:text-neutral-200 focus:border-rose-500 focus:outline-none text-sm"
                   >
                     <option value="">全部画板（根目录）</option>
                     {allFolders.map((f) => (
@@ -1662,7 +1662,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 cursor-pointer"
                 >
                   取消
                 </button>
@@ -1685,19 +1685,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onClick={() => setShowNewFolderModal(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-6"
+            className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-neutral-700 w-full max-w-md p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50 mb-1 flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-50 mb-1 flex items-center gap-2">
               <FolderPlus className="w-5 h-5 text-amber-500" />
               {newFolderMoveBoardId ? '新建文件夹并移入画板' : newFolderParent ? '新建子文件夹' : '新建文件夹'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">
               支持多级嵌套与拖拽整理，文件夹归属会自动同步到云端。
             </p>
             <form onSubmit={handleCreateFolder} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                   文件夹名称
                 </label>
                 <input
@@ -1706,19 +1706,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
                   placeholder="例如：产品规划、学习笔记..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-rose-500 focus:outline-none text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 focus:border-rose-500 focus:outline-none text-sm"
                 />
               </div>
 
               {allFolders.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                     所在位置
                   </label>
                   <select
                     value={newFolderParent || ''}
                     onChange={(e) => setNewFolderParent(e.target.value || null)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-rose-500 focus:outline-none text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-slate-700 dark:text-neutral-200 focus:border-rose-500 focus:outline-none text-sm"
                   >
                     <option value="">全部画板（根目录）</option>
                     {allFolders.map((f) => (
@@ -1734,7 +1734,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowNewFolderModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   取消
                 </button>
@@ -1757,11 +1757,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onClick={() => setShowNewTemplateModal(false)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-6"
+            className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-neutral-700 w-full max-w-md p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-50 mb-1">新建模板</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-neutral-50 mb-1">新建模板</h2>
+            <p className="text-xs text-slate-500 dark:text-neutral-400 mb-5">
               创建后将直接进入画布，您可以自由设计模板结构并自动保存。
             </p>
             <form
@@ -1778,7 +1778,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                   模板名称
                 </label>
                 <input
@@ -1787,11 +1787,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   value={newTplTitle}
                   onChange={(e) => setNewTplTitle(e.target.value)}
                   placeholder="例如：周会复盘模板..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:border-rose-500 focus:outline-none text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 focus:border-rose-500 focus:outline-none text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-neutral-200 mb-1.5">
                   模板说明（可选）
                 </label>
                 <input
@@ -1799,14 +1799,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   value={newTplDesc}
                   onChange={(e) => setNewTplDesc(e.target.value)}
                   placeholder="简短描述适用场景..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:border-rose-500 focus:outline-none text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 focus:border-rose-500 focus:outline-none text-sm"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowNewTemplateModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 cursor-pointer"
                 >
                   取消
                 </button>
@@ -1829,7 +1829,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onClick={() => setConfirmDelete(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-sm p-6"
+            className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-neutral-700 w-full max-w-sm p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 mb-3">
@@ -1837,13 +1837,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">
+                <h3 className="font-bold text-slate-900 dark:text-neutral-50 text-base">
                   {confirmDelete.kind === 'emptyTrash' ? '清空回收站' : '永久删除画板'}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">此操作不可撤销</p>
+                <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">此操作不可撤销</p>
               </div>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mb-5">
+            <p className="text-sm text-slate-600 dark:text-neutral-300 mb-5">
               {confirmDelete.kind === 'emptyTrash'
                 ? `确定要永久删除回收站中的全部 ${confirmDelete.count} 个画板吗？`
                 : `确定要永久删除「${confirmDelete.board.title}」吗？`}
@@ -1851,7 +1851,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-sm text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 cursor-pointer"
               >
                 取消
               </button>

@@ -31,7 +31,7 @@ export const SiteFavicon: React.FC<SiteFaviconProps> = ({ url, className = 'w-8 
   return (
     <span
       className={`relative shrink-0 overflow-hidden flex items-center justify-center ${
-        activeSrc ? 'bg-slate-100 dark:bg-slate-700' : MONOGRAM_PALETTE[colorIdx]
+        activeSrc ? 'bg-slate-100 dark:bg-neutral-700' : MONOGRAM_PALETTE[colorIdx]
       } ${className}`}
     >
       <span className="text-xs font-bold select-none">{letter}</span>

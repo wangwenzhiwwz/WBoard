@@ -42,11 +42,11 @@ const REASON_LABEL: Record<VersionReason, string> = {
 // No pulsing dots: fast sync cycles are hidden entirely (see App.syncNow),
 // so any animation here is reserved for genuinely visible states.
 const STATUS_META: Record<SyncStatus['state'], { label: string; dot: string; pill: string }> = {
-  idle: { label: '待同步', dot: 'bg-slate-300', pill: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400' },
+  idle: { label: '待同步', dot: 'bg-slate-300', pill: 'bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400' },
   syncing: { label: '同步中', dot: 'bg-amber-400', pill: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700' },
   synced: { label: '已同步', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700' },
   error: { label: '同步出错', dot: 'bg-rose-500', pill: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600' },
-  offline: { label: '离线', dot: 'bg-slate-400', pill: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400' },
+  offline: { label: '离线', dot: 'bg-slate-400', pill: 'bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400' },
 };
 
 export const SyncPanel: React.FC<SyncPanelProps> = ({
@@ -91,25 +91,25 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
     const errorText = status.state === 'error' && status.message ? status.message : '';
 
     return (
-      <div className="rounded-2xl border border-amber-100/80 dark:border-white/10 bg-gradient-to-b from-amber-50/70 via-rose-50/40 to-white dark:from-slate-800/80 dark:via-slate-800/60 dark:to-slate-900/70 p-3.5 space-y-3 shadow-sm">
+      <div className="rounded-2xl border border-amber-100/80 dark:border-white/10 bg-gradient-to-b from-amber-50/70 via-rose-50/40 to-white dark:from-neutral-800/80 dark:via-neutral-800/60 dark:to-neutral-900/70 p-3.5 space-y-3 shadow-sm">
         {/* Brand header */}
         <div className="flex items-center gap-2.5">
           <span className="wb-brand-gradient w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-md shadow-rose-200/50 shrink-0">
             <Cloud className="w-[18px] h-[18px]" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 leading-tight">开启云同步</div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">多设备自动保持一致</div>
+            <div className="text-[13px] font-semibold text-slate-800 dark:text-neutral-100 leading-tight">开启云同步</div>
+            <div className="text-[11px] text-slate-500 dark:text-neutral-400 leading-tight mt-0.5">多设备自动保持一致</div>
           </div>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-neutral-400">
           输入同步口令登录，使用同一口令的设备将共享同一份画板与模板。
         </p>
 
         <form onSubmit={submit} className="space-y-2">
           <div className="relative">
-            <KeyRound className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <KeyRound className="w-3.5 h-3.5 text-slate-400 dark:text-neutral-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               autoFocus
               type={showPassword ? 'text' : 'password'}
@@ -118,14 +118,14 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               placeholder="输入同步口令"
               autoComplete="current-password"
               disabled={submitting}
-              className="w-full pl-8 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 focus:outline-none text-xs placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-50 dark:disabled:bg-slate-800 transition"
+              className="w-full pl-8 pr-9 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-slate-800 dark:text-neutral-100 focus:border-rose-300 focus:ring-2 focus:ring-rose-100 focus:outline-none text-xs placeholder:text-slate-400 dark:placeholder:text-neutral-500 disabled:bg-slate-50 dark:disabled:bg-neutral-800 transition"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               title={showPassword ? '隐藏口令' : '显示口令'}
               aria-label={showPassword ? '隐藏口令' : '显示口令'}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 transition cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="w-3.5 h-3.5" />
@@ -168,7 +168,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
           </div>
         )}
 
-        <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+        <p className="text-[10px] text-slate-400 dark:text-neutral-500 flex items-center gap-1">
           <ShieldCheck className="w-3 h-3 shrink-0" />
           口令仅保存在本地，用于自动重新登录
         </p>
@@ -177,13 +177,13 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-2.5 space-y-2.5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-[#111114] p-2.5 space-y-2.5 shadow-sm">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
       >
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-zinc-100">
+        <span className="flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-neutral-100">
           <span className="wb-brand-gradient w-6 h-6 rounded-lg text-white flex items-center justify-center shadow-sm shrink-0">
             <Cloud className="w-3.5 h-3.5" />
           </span>
@@ -197,9 +197,9 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             {statusMeta.label}
           </span>
           {expanded ? (
-            <ChevronUp className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400 dark:text-neutral-500" />
           ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-neutral-500" />
           )}
         </span>
       </button>
@@ -215,7 +215,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-slate-400 dark:text-slate-500" title={status.lastSyncAt ? formatSyncTime(status.lastSyncAt) : undefined}>
+        <p className="text-[11px] text-slate-400 dark:text-neutral-500" title={status.lastSyncAt ? formatSyncTime(status.lastSyncAt) : undefined}>
           上次同步：{formatSyncRelative(status.lastSyncAt)}
         </p>
         {status.state === 'error' ? (
@@ -224,7 +224,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             同步异常
           </span>
         ) : status.state === 'offline' ? (
-          <span className="flex items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500">
+          <span className="flex items-center gap-1 text-[10px] text-slate-400 dark:text-neutral-500">
             <CloudOff className="w-3 h-3 shrink-0" />
             离线中
           </span>
@@ -268,7 +268,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             <button
               type="button"
               onClick={() => setConfirmDisable(false)}
-              className="flex-1 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium transition cursor-pointer"
+              className="flex-1 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-[11px] font-medium transition cursor-pointer"
             >
               取消
             </button>
@@ -278,7 +278,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             type="button"
             onClick={() => setConfirmDisable(true)}
             title="退出云同步（本地与云端数据均保留）"
-            className="py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <CloudOff className="w-3.5 h-3.5" />
             退出
@@ -289,11 +289,11 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
       {/* Sync never forks a board any more; a losing version lands here
           instead, where it is one click away from being restored. */}
       {versions.length > 0 && (
-        <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800">
+        <div className="pt-1.5 border-t border-slate-100 dark:border-neutral-800">
           <button
             type="button"
             onClick={() => setShowVersions((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 py-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 py-1 text-[11px] text-slate-500 dark:text-neutral-400 hover:text-slate-700 dark:text-neutral-200 cursor-pointer"
           >
             <span className="flex items-center gap-1">
               <History className="w-3 h-3" />
@@ -311,15 +311,15 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               {versions.map((entry) => (
                 <div
                   key={entry.key}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 p-1.5"
+                  className="rounded-lg border border-slate-200 dark:border-neutral-700 bg-slate-50/70 p-1.5"
                 >
                   <div
-                    className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate"
+                    className="text-[11px] font-medium text-slate-700 dark:text-neutral-200 truncate"
                     title={entry.title}
                   >
                     {entry.title || '未命名'}
                   </div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  <div className="text-[10px] text-slate-400 dark:text-neutral-500 mt-0.5">
                     {formatSyncTime(entry.updatedAt)} · {REASON_LABEL[entry.reason]}
                   </div>
                   <div className="flex items-center gap-1 mt-1">
@@ -328,7 +328,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
                       disabled={!entry.data}
                       onClick={() => onRestoreVersion?.(entry.key)}
                       title={entry.data ? '恢复到这一版' : '该版本内容过大，仅保留记录'}
-                      className="flex-1 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:bg-rose-950/40 hover:border-rose-200 hover:text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-1 rounded-md bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-700 text-[10px] text-slate-600 dark:text-neutral-300 hover:bg-rose-50 dark:bg-rose-950/40 hover:border-rose-200 hover:text-rose-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-2.5 h-2.5" />
                       恢复
@@ -337,7 +337,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
                       type="button"
                       onClick={() => onDeleteVersion?.(entry.key)}
                       title="删除这条记录"
-                      className="p-1 rounded-md text-slate-400 dark:text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 cursor-pointer"
+                      className="p-1 rounded-md text-slate-400 dark:text-neutral-500 hover:text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -347,7 +347,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               <button
                 type="button"
                 onClick={onClearVersions}
-                className="w-full py-1 text-[10px] text-slate-400 dark:text-slate-500 hover:text-rose-600 cursor-pointer"
+                className="w-full py-1 text-[10px] text-slate-400 dark:text-neutral-500 hover:text-rose-600 cursor-pointer"
               >
                 清空全部记录
               </button>

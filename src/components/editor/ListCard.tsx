@@ -111,7 +111,7 @@ export const ListCard: React.FC<ListCardProps> = ({
         isSelected
           ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
           : 'hover:shadow-lg'
-      } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+      } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
     >
       {/* Top accent bar */}
       <div style={{ backgroundColor: theme.accent }} className="h-1.5 w-full" />
@@ -165,7 +165,7 @@ export const ListCard: React.FC<ListCardProps> = ({
 
       {/* Progress bar (checklist mode) */}
       {item.listType === 'checklist' && totalCount > 0 && (
-        <div className="mx-4 mb-2 h-1 rounded-full bg-slate-100 dark:bg-slate-700/70 overflow-hidden">
+        <div className="mx-4 mb-2 h-1 rounded-full bg-slate-100 dark:bg-neutral-700/70 overflow-hidden">
           <div
             style={{
               width: `${progressPct}%`,
@@ -182,7 +182,7 @@ export const ListCard: React.FC<ListCardProps> = ({
           <div
             key={entry.id}
             onPointerDown={(e) => e.stopPropagation()}
-            className="group/row flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors"
+            className="group/row flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 dark:hover:bg-neutral-700/40 transition-colors"
           >
             {item.listType === 'checklist' ? (
               <button
@@ -196,7 +196,7 @@ export const ListCard: React.FC<ListCardProps> = ({
                 className={`w-4 h-4 rounded-[5px] border shrink-0 flex items-center justify-center transition cursor-pointer ${
                   entry.checked
                     ? 'text-white'
-                    : 'border-slate-300 dark:border-slate-600 hover:border-slate-400'
+                    : 'border-slate-300 dark:border-neutral-600 hover:border-slate-400'
                 }`}
               >
                 {entry.checked && <Check className="w-3 h-3 stroke-[2.75]" />}
@@ -258,7 +258,7 @@ export const ListCard: React.FC<ListCardProps> = ({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => insertEntryAfter(item.entries.length - 1)}
-          className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-700/50 transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           添加一项

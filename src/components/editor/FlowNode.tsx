@@ -160,7 +160,7 @@ export const FlowNode: React.FC<FlowNodeProps> = ({
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
       className={`group absolute pointer-events-auto select-none flex items-center justify-center ${
-        isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900 rounded-xl' : ''
+        isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900 rounded-xl' : ''
       }`}
     >
       {isSvgShape ? (

@@ -98,9 +98,9 @@ const InlinePrompt: React.FC<{ config: InlinePromptConfig; onClose: () => void }
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="glass-light absolute right-0 top-full mt-2 z-[60] w-64 rounded-xl p-3 text-slate-700 dark:text-slate-200"
+      className="glass-light absolute right-0 top-full mt-2 z-[60] w-64 rounded-xl p-3 text-slate-700 dark:text-neutral-200"
     >
-      <div className="mb-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">{config.title}</div>
+      <div className="mb-2 text-[11px] font-semibold text-slate-600 dark:text-neutral-300">{config.title}</div>
       <input
         ref={inputRef}
         value={draft}
@@ -122,7 +122,7 @@ const InlinePrompt: React.FC<{ config: InlinePromptConfig; onClose: () => void }
       <div className="mt-2.5 flex items-center justify-end gap-2">
         <button
           onClick={onClose}
-          className="px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
+          className="px-2.5 py-1 rounded-lg text-slate-500 dark:text-neutral-300 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
         >
           取消
         </button>
@@ -202,7 +202,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
       <div
         onPointerDown={(e) => e.stopPropagation()}
         style={{ left: clampedLeft, top, transform: 'translateX(-50%)' }}
-        className="glass-light absolute z-40 flex items-center gap-2 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)] overflow-x-auto"
+        className="glass-light absolute z-40 flex items-center gap-2 text-slate-700 dark:text-neutral-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)] overflow-x-auto"
       >
         <div className="flex items-center gap-1 pr-2 border-r border-slate-200/80 dark:border-white/15">
           {CONNECTOR_COLORS.map((col) => (
@@ -238,7 +238,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               )
             )
           }
-          className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-700 dark:text-slate-200 cursor-pointer"
+          className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-700 dark:text-neutral-200 cursor-pointer"
         >
           {selectedConnector.style === 'solid' ? '实线' : '虚线'}
         </button>
@@ -264,7 +264,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`px-1.5 py-1 rounded text-[11px] transition cursor-pointer ${
                 (selectedConnector.routing || 'curve') === r.key
                   ? 'bg-sky-500 text-white'
-                  : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300'
+                  : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-500 dark:text-neutral-300'
               }`}
             >
               {r.label}
@@ -322,7 +322,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
         top: toolbarTop,
         transform: 'translateX(-50%)',
       }}
-      className="glass-light absolute z-40 flex items-center gap-1.5 text-slate-700 dark:text-slate-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)] overflow-x-auto sm:overflow-visible"
+      className="glass-light absolute z-40 flex items-center gap-1.5 text-slate-700 dark:text-neutral-200 rounded-xl px-2.5 py-1.5 text-xs max-w-[calc(100vw-24px)] overflow-x-auto sm:overflow-visible"
     >
       {selectedItem.type === 'mindmap' && (
         <>
@@ -386,7 +386,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 onCommitChange(autoLayoutMindMap(updated));
               }}
               title="切换节点到主节点左侧或右侧"
-              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               {selectedItem.direction === 'left' ? '移至右侧' : '移至左侧'}
@@ -395,7 +395,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           <button
             onClick={() => onOpenMediaModal({ mode: 'image', targetNodeId: selectedItem.id })}
             title="为节点添加图片"
-            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <ImageIcon className="w-3.5 h-3.5" />
             插图
@@ -463,7 +463,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="减小字号"
-              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -481,7 +481,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`px-1.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
                 !selectedItem.fontSize || selectedItem.fontSize === 'auto'
                   ? 'bg-white/15 text-white'
-                  : 'text-slate-500 dark:text-slate-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-500 dark:text-neutral-300 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               {!selectedItem.fontSize || selectedItem.fontSize === 'auto'
@@ -505,7 +505,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="增大字号"
-              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -524,7 +524,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               }
               title="加粗"
               className={`p-1 rounded cursor-pointer ${
-                selectedItem.bold ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                selectedItem.bold ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Bold className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.italic
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Italic className="w-3.5 h-3.5" />
@@ -562,7 +562,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.underline
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Underline className="w-3.5 h-3.5" />
@@ -581,7 +581,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.align === 'center'
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <AlignCenter className="w-3.5 h-3.5" />
@@ -607,7 +607,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="无序列表"
-              className="p-1 rounded text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
+              className="p-1 rounded text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
             >
               <List className="w-3.5 h-3.5" />
             </button>
@@ -633,7 +633,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="有序列表"
-              className="p-1 rounded text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
+              className="p-1 rounded text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
             >
               <ListOrdered className="w-3.5 h-3.5" />
             </button>
@@ -658,7 +658,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="待办清单"
-              className="p-1 rounded text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
+              className="p-1 rounded text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10 cursor-pointer"
             >
               <CheckSquare className="w-3.5 h-3.5" />
             </button>
@@ -705,7 +705,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.showAuthor ?? Boolean(selectedItem.author)
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <User className="w-3.5 h-3.5" />
@@ -751,7 +751,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               }
               title="标题"
               className={`p-1 rounded cursor-pointer ${
-                selectedItem.title ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                selectedItem.title ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -786,7 +786,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.tags && selectedItem.tags.length > 0
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Tag className="w-3.5 h-3.5" />
@@ -808,7 +808,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.starred
                   ? 'bg-amber-500/30 text-amber-300'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Star className="w-3.5 h-3.5" fill={selectedItem.starred ? 'currentColor' : 'none'} />
@@ -827,7 +827,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.pinned
                   ? 'bg-amber-500/30 text-amber-300'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Pin className="w-3.5 h-3.5" />
@@ -852,7 +852,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="减小字号"
-              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -873,7 +873,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 );
               }}
               title="增大字号"
-              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -890,7 +890,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               }
               title="加粗"
               className={`p-1 rounded cursor-pointer ${
-                selectedItem.bold ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                selectedItem.bold ? 'bg-sky-500 text-white' : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Bold className="w-3.5 h-3.5" />
@@ -909,7 +909,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`p-1 rounded cursor-pointer ${
                 selectedItem.italic
                   ? 'bg-sky-500 text-white'
-                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                  : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               <Italic className="w-3.5 h-3.5" />
@@ -927,7 +927,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               <ChevronDown className="w-3 h-3" />
             </button>
             {textFormatOpen && (
-              <div className="glass-light absolute left-0 top-full mt-2 w-48 text-slate-700 dark:text-slate-200 rounded-xl py-1.5 z-50 text-xs">
+              <div className="glass-light absolute left-0 top-full mt-2 w-48 text-slate-700 dark:text-neutral-200 rounded-xl py-1.5 z-50 text-xs">
                 {[
                   {
                     label: '正文 (Paragraph)',
@@ -1082,7 +1082,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                   className={`p-1 rounded cursor-pointer ${
                     (selectedItem.align || 'left') === al.id
                       ? 'bg-sky-500 text-white'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
+                      : 'text-slate-700 dark:text-neutral-200 hover:bg-slate-900/5 dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1124,7 +1124,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               className={`ml-1 px-1.5 py-0.5 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                 selectedItem.hasBg
                   ? 'bg-white text-slate-900'
-                  : 'bg-white/10 text-slate-500 dark:text-slate-300 hover:bg-white/20'
+                  : 'bg-white/10 text-slate-500 dark:text-neutral-300 hover:bg-white/20'
               }`}
             >
               {selectedItem.hasBg ? '白底' : '透明'}
@@ -1149,7 +1149,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             <button
               onClick={() => onFitImageAspect(selectedItem)}
               title="恢复原比例自适应大小"
-              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               自适应
@@ -1158,7 +1158,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           <button
             onClick={() => onOpenLightbox(selectedItem.url)}
             title="查看大图"
-            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             预览
@@ -1189,7 +1189,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             target="_blank"
             rel="noreferrer"
             title="新标签页打开链接"
-            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             打开
@@ -1245,7 +1245,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
               })
             }
             title="修改书签网址"
-            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 text-xs whitespace-nowrap cursor-pointer"
           >
             改网址
           </button>
@@ -1254,7 +1254,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             target="_blank"
             rel="noreferrer noopener"
             title={selectedItem.url}
-            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             打开
@@ -1288,7 +1288,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                   }
                   title={opt.label}
                   className={`p-1 rounded transition cursor-pointer ${
-                    active ? 'bg-sky-500 text-white' : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                    active ? 'bg-sky-500 text-white' : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1378,7 +1378,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
               selectedItem.hasHeaderRow !== false
                 ? 'bg-sky-500 text-white'
-                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
             }`}
           >
             表头
@@ -1398,7 +1398,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
               selectedItem.striped
                 ? 'bg-sky-500 text-white'
-                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
             }`}
           >
             斑马纹
@@ -1416,7 +1416,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 )
               }
               title="添加一行"
-              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 text-xs whitespace-nowrap cursor-pointer"
             >
               + 行
             </button>
@@ -1439,7 +1439,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 )
               }
               title="添加一列"
-              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 text-xs whitespace-nowrap cursor-pointer"
             >
               + 列
             </button>
@@ -1454,7 +1454,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 )
               }
               title="根据文本自适应列宽"
-              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs whitespace-nowrap cursor-pointer"
+              className="px-2 py-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 text-xs whitespace-nowrap cursor-pointer"
             >
               自适应
             </button>
@@ -1495,7 +1495,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 className={`px-1.5 py-1 rounded text-[11px] whitespace-nowrap transition cursor-pointer ${
                   selectedItem.shape === s.key
                     ? 'bg-sky-500 text-white'
-                    : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                    : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
                 }`}
               >
                 {s.label}
@@ -1539,7 +1539,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
               selectedItem.filled
                 ? 'bg-sky-500 text-white'
-                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
             }`}
           >
             {selectedItem.filled ? '实心' : '浅色'}
@@ -1560,13 +1560,13 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
                 )
               )
             }
-            className="px-2 py-1 rounded bg-transparent hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-xs cursor-pointer focus:outline-none"
+            className="px-2 py-1 rounded bg-transparent hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 text-xs cursor-pointer focus:outline-none"
           >
             {CODE_LANGUAGES.map((lang) => (
               <option
                 key={lang.id}
                 value={lang.id}
-                className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="bg-white dark:bg-neutral-800 text-slate-800 dark:text-neutral-100"
               >
                 {lang.label}
               </option>
@@ -1587,7 +1587,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
               selectedItem.showLineNumbers !== false
                 ? 'bg-sky-500 text-white'
-                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
             }`}
           >
             行号
@@ -1607,7 +1607,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             className={`px-2 py-1 rounded text-xs whitespace-nowrap transition cursor-pointer ${
               selectedItem.wrapLines
                 ? 'bg-sky-500 text-white'
-                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
+                : 'hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200'
             }`}
           >
             换行
@@ -1618,7 +1618,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
       <button
         onClick={() => onDuplicateItem(selectedItem)}
         title="复制 (Ctrl+D)"
-        className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-600 dark:text-slate-200 cursor-pointer"
+        className="p-1 rounded hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-600 dark:text-neutral-200 cursor-pointer"
       >
         <Copy className="w-3.5 h-3.5" />
       </button>

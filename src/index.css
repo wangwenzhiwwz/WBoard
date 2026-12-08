@@ -35,12 +35,12 @@
 
 .dark {
   --wb-canvas-bg: #000000;
-  --wb-canvas-dot: #1f1f24;
-  --wb-minimap-grid: #27272a;
+  --wb-canvas-dot: #1f1f1f;
+  --wb-minimap-grid: #262626;
   /* Dashboard board thumbnails follow the pure-black dark surface */
-  --wb-thumb-bg: #050507;
-  --wb-thumb-dot: #1f1f24;
-  --wb-thumb-card: #121216;
+  --wb-thumb-bg: #050505;
+  --wb-thumb-dot: #1f1f1f;
+  --wb-thumb-card: #141414;
 }
 
 .wb-brand-gradient {
@@ -85,7 +85,7 @@
 /* In dark mode every "light glass" surface becomes pure-black dark glass automatically,
    so toolbars / minimap / menus need no per-component overrides. */
 .dark .glass-light {
-  background-color: rgba(12, 12, 15, 0.86);
+  background-color: rgba(12, 12, 12, 0.88);
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
     0 16px 38px -14px rgba(0, 0, 0, 0.8),

@@ -3620,7 +3620,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={onBack}
             title={isTemplateMode ? '保存并返回模板中心' : '返回画板管理'}
-            className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-slate-400 dark:hover:bg-slate-700/60"
+            className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-neutral-400 dark:hover:bg-neutral-700/60"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -3663,7 +3663,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   (e.currentTarget as HTMLInputElement).blur();
                 }
               }}
-              className="px-2 py-1 text-sm font-semibold text-slate-900 dark:text-slate-50 border border-violet-400 rounded-lg focus:outline-none max-w-[180px]"
+              className="px-2 py-1 text-sm font-semibold text-slate-900 dark:text-neutral-50 border border-violet-400 rounded-lg focus:outline-none max-w-[180px]"
             />
           ) : (
             <button
@@ -3672,7 +3672,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 titleEditCancelledRef.current = false;
                 setEditingTitle(true);
               }}
-              className="h-8 px-2 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 max-w-[130px] sm:max-w-[200px] truncate cursor-pointer flex items-center"
+              className="h-8 px-2 rounded-lg hover:bg-slate-100 dark:bg-neutral-800 text-sm font-semibold text-slate-800 dark:text-neutral-100 max-w-[130px] sm:max-w-[200px] truncate cursor-pointer flex items-center"
             >
               {board.title}
             </button>
@@ -3687,7 +3687,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               className={`w-8 h-8 flex items-center justify-center rounded-xl transition cursor-pointer shrink-0 ${
                 board.starred
                   ? 'text-amber-500 bg-amber-50'
-                  : 'text-slate-400 dark:text-slate-500 hover:text-amber-500 hover:bg-slate-100 dark:bg-slate-800'
+                  : 'text-slate-400 dark:text-neutral-500 hover:text-amber-500 hover:bg-slate-100 dark:bg-neutral-800'
               }`}
             >
               <Star className="w-4 h-4" fill={board.starred ? 'currentColor' : 'none'} />
@@ -3697,38 +3697,38 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
         {/* Center: Contextual Multi-Selection Bar */}
         {selectedIds.length > 1 && (
-          <div className="pointer-events-auto flex items-center gap-1.5 glass-light rounded-2xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-            <span className="pr-1.5 border-r border-slate-200 dark:border-slate-700">
+          <div className="pointer-events-auto flex items-center gap-1.5 glass-light rounded-2xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-neutral-200">
+            <span className="pr-1.5 border-r border-slate-200 dark:border-neutral-700">
               已选中 {selectedIds.length} 个
             </span>
 
             {isSelectedSameType && (
-              <div className="flex items-center gap-0.5 pr-1.5 border-r border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-0.5 pr-1.5 border-r border-slate-200 dark:border-neutral-700">
                 <button
                   onClick={() => alignSelectedItems('left')}
                   title="左对齐"
-                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 cursor-pointer"
                 >
                   <AlignLeft className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => alignSelectedItems('centerX')}
                   title="水平居中对齐"
-                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 cursor-pointer"
                 >
                   <AlignCenterHorizontal className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => alignSelectedItems('top')}
                   title="顶部对齐"
-                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 cursor-pointer"
                 >
                   <AlignVerticalJustifyStart className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => alignSelectedItems('centerY')}
                   title="垂直居中对齐"
-                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 cursor-pointer"
                 >
                   <AlignCenterVertical className="w-3.5 h-3.5" />
                 </button>
@@ -3783,7 +3783,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             <button
               onClick={() => copySelection(false)}
               title="复制选中的全部元素 (Ctrl+C)"
-              className="px-2 py-1 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-lg text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 flex items-center gap-1 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               复制
@@ -3834,7 +3834,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="撤销 (Ctrl+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 disabled:opacity-30 cursor-pointer`}
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -3842,7 +3842,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             title="重做 (Ctrl+Shift+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 disabled:opacity-30 cursor-pointer`}
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -3863,15 +3863,15 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 setThemeMenuOpen((v) => !v);
               }}
               title="导图主题与分支样式"
-              className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+              className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span className="hidden sm:inline">主题</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-neutral-500" />
             </button>
             {themeMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 text-xs text-slate-700 dark:text-slate-200">
-                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">
+              <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-neutral-800 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-2 z-50 text-xs text-slate-700 dark:text-neutral-200">
+                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-neutral-500 uppercase tracking-wide">
                   导图主题
                 </div>
                 <div className="grid grid-cols-2 gap-1 px-2 pb-2">
@@ -3887,7 +3887,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         className={`px-2 py-1.5 rounded-lg text-left cursor-pointer transition ${
                           (board.mindmapTheme || 'default') === key
                             ? 'bg-violet-50 text-violet-700 ring-1 ring-violet-300 dark:bg-violet-500/20 dark:ring-violet-500/50'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                            : 'hover:bg-slate-50 dark:hover:bg-neutral-700/60'
                         }`}
                       >
                         <span className="flex items-center gap-1.5">
@@ -3906,7 +3906,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     );
                   })}
                 </div>
-                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide border-t border-slate-100 dark:border-slate-700">
+                <div className="px-3 pt-1 pb-1.5 text-[10px] font-semibold text-slate-400 dark:text-neutral-500 uppercase tracking-wide border-t border-slate-100 dark:border-neutral-700">
                   分支线条
                 </div>
                 <div className="flex flex-wrap gap-1 px-3 pb-1">
@@ -3917,7 +3917,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       className={`px-2 py-1 rounded-md cursor-pointer ${
                         (board.branchStyle || 'curve') === s.key
                           ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-300 dark:bg-sky-500/20 dark:ring-sky-500/50'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                          : 'hover:bg-slate-50 dark:hover:bg-neutral-700/60'
                       }`}
                     >
                       {s.label}
@@ -3935,8 +3935,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 onClick={() => setMobileViewMode('waterfall')}
                 className={`h-7 px-2.5 rounded-lg text-[11px] font-medium whitespace-nowrap flex items-center transition ${
                   mobileViewMode === 'waterfall'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-neutral-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-neutral-400'
                 }`}
               >
                 瀑布流
@@ -3946,8 +3946,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 onClick={() => setMobileViewMode('canvas')}
                 className={`h-7 px-2.5 rounded-lg text-[11px] font-medium whitespace-nowrap flex items-center transition ${
                   mobileViewMode === 'canvas'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
+                    ? 'bg-white dark:bg-neutral-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-neutral-400'
                 }`}
               >
                 画布
@@ -3962,14 +3962,14 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 setExportMenuOpen((v) => !v);
               }}
               title="导出画板"
-              className="h-8 px-2 sm:px-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2 sm:px-2.5 rounded-xl text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">导出</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-slate-500" />
+              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-neutral-500" />
             </button>
             {exportMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 text-xs text-slate-700 dark:text-slate-200">
+              <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-neutral-800 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-1.5 z-50 text-xs text-slate-700 dark:text-neutral-200">
                 <button
                   onClick={async () => {
                     setExportMenuOpen(false);
@@ -3984,7 +3984,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       ok ? 'success' : 'error'
                     );
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-700/60 flex items-center gap-2 cursor-pointer"
                 >
                   <FileImage className="w-3.5 h-3.5 text-violet-600" />
                   导出高清 PNG 图片
@@ -3998,7 +3998,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       ok ? 'success' : 'error'
                     );
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-700/60 flex items-center gap-2 cursor-pointer"
                 >
                   <FileCode2 className="w-3.5 h-3.5 text-sky-600" />
                   导出矢量 SVG
@@ -4009,21 +4009,21 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     exportBoardAsMarkdown(board);
                     onNotify?.('已导出 Markdown 大纲', 'success');
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-700/60 flex items-center gap-2 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-emerald-600" />
                   导出 Markdown 大纲
                 </button>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
+                <div className="my-1 border-t border-slate-100 dark:border-neutral-700" />
                 <button
                   onClick={() => {
                     setExportMenuOpen(false);
                     exportBoardAsJson(board);
                     onNotify?.('已导出 JSON 备份', 'success');
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-700/60 flex items-center gap-2 cursor-pointer"
                 >
-                  <FileJson className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                  <FileJson className="w-3.5 h-3.5 text-slate-500 dark:text-neutral-400" />
                   导出 JSON 备份
                 </button>
               </div>
@@ -4033,7 +4033,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => setShowHelp(true)}
             title="快捷键说明 (?)"
-            className="hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-slate-800 cursor-pointer dark:text-slate-300"
+            className="hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-neutral-800 cursor-pointer dark:text-neutral-300"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -4194,19 +4194,19 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           />
 
           {/* Bottom-Right Zoom & Navigation Controls */}
-          <div className="absolute bottom-16 right-3 md:bottom-4 md:right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <div className="absolute bottom-16 right-3 md:bottom-4 md:right-4 z-30 flex items-center gap-0.5 glass-light rounded-2xl px-1.5 py-1 text-xs font-medium text-slate-700 dark:text-neutral-200">
         <button
           onClick={() => setZoomAt(board.viewport.zoom - 0.15)}
           disabled={board.viewport.zoom <= 0.25}
           title="缩小"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
         <button
           onClick={() => setZoomAt(1)}
           title="重置为 100% (Ctrl+0)"
-          className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 min-w-[48px] text-center tabular-nums cursor-pointer transition"
+          className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 min-w-[48px] text-center tabular-nums cursor-pointer transition"
         >
           {Math.round(board.viewport.zoom * 100)}%
         </button>
@@ -4214,15 +4214,15 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           onClick={() => setZoomAt(board.viewport.zoom + 0.15)}
           disabled={board.viewport.zoom >= 2.4}
           title="放大"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
-        <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+        <div className="h-4 w-px bg-slate-200 dark:bg-neutral-700 mx-0.5" />
         <button
           onClick={handleFitScreen}
           title="适应画布 / 归位 (F)"
-          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
+          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer transition"
         >
           <Maximize2 className="w-4 h-4" />
         </button>
@@ -4235,7 +4235,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           className={`p-1.5 rounded-lg cursor-pointer transition ${
             showMinimap
               ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
-              : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+              : 'hover:bg-slate-100 dark:hover:bg-neutral-800'
           }`}
         >
           <MapIcon className="w-4 h-4" />
@@ -4622,7 +4622,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         width={Math.max(48, conn.label.length * 13 + 20)}
                         height={24}
                         rx={12}
-                        fill={isDark ? '#1E293B' : '#FFFFFF'}
+                        fill={isDark ? '#171717' : '#FFFFFF'}
                         stroke={strokeCol}
                         strokeWidth={1.5}
                       />
@@ -4630,7 +4630,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         x={0}
                         y={4}
                         textAnchor="middle"
-                        fill={isDark ? '#E2E8F0' : '#1E293B'}
+                        fill={isDark ? '#E5E5E5' : '#1E293B'}
                         fontSize={12}
                         fontWeight={500}
                       >
@@ -4710,7 +4710,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     isRoot
-                      ? 'border shadow-sm dark:ring-offset-slate-900'
+                      ? 'border shadow-sm dark:ring-offset-neutral-900'
                       : `hover:bg-white/80 dark:hover:bg-white/10`
                   } ${
                     isInDraggedGroup && (snapTarget || siblingDrop)
@@ -4723,12 +4723,12 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       ? `ring-[1.5px] ${legacy.ring} ${
                           isRoot
                             ? 'shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
-                            : 'bg-white/95 dark:bg-slate-800/95 shadow-[0_0_0_2px_rgba(139,92,246,0.1)]'
+                            : 'bg-white/95 dark:bg-neutral-800/95 shadow-[0_0_0_2px_rgba(139,92,246,0.1)]'
                         }`
                       : isRoot
                       ? 'hover:shadow-md'
                       : ''
-                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
                 >
                   <div className={isRoot ? 'px-5 py-2.5' : 'px-2.5 py-1'}>
                     {isEditing ? (
@@ -5003,7 +5003,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       className={`absolute -top-2.5 right-3 px-1.5 h-5 rounded-full text-[10px] font-bold border shadow-xs flex items-center gap-0.5 transition cursor-pointer ${
                         item.collapsed
                           ? 'bg-violet-600 text-white border-violet-600'
-                          : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 border-slate-200 dark:border-slate-600 opacity-0 group-hover:opacity-100'
+                          : 'bg-white dark:bg-neutral-700 text-slate-500 dark:text-neutral-300 border-slate-200 dark:border-neutral-600 opacity-0 group-hover:opacity-100'
                       }`}
                     >
                       {item.collapsed ? (
@@ -5068,7 +5068,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       : item.pinned
                       ? 'ring-1 ring-amber-400/70 shadow-md'
                       : 'hover:shadow-md'
-                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
                 >
                   {/* Subtle top paper sheen */}
                   <div className="absolute inset-x-0 top-0 h-1 rounded-t-xl bg-white/40 dark:bg-white/10 pointer-events-none" />
@@ -5291,9 +5291,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     item.hasBg
-                      ? 'bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-sm'
+                      ? 'bg-white dark:bg-neutral-800 border border-slate-200/90 dark:border-neutral-700 shadow-sm'
                       : 'hover:bg-white/40 dark:hover:bg-white/10'
-                  } ${isSelected ? 'ring-[1.5px] ring-sky-500/75 bg-white/80 dark:bg-slate-800/90 shadow-[0_0_0_3px_rgba(14,165,233,0.1)]' : ''} ${
+                  } ${isSelected ? 'ring-[1.5px] ring-sky-500/75 bg-white/80 dark:bg-neutral-800/90 shadow-[0_0_0_3px_rgba(14,165,233,0.1)]' : ''} ${
                     isConnSource ? 'ring-2 ring-violet-500' : ''
                   }`}
                 >
@@ -5432,7 +5432,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'shadow-md hover:shadow-lg'
-                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
                 >
                   {item.crop ? (
                     <div className="relative w-full h-full overflow-hidden">
@@ -5535,11 +5535,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     e.stopPropagation();
                     startEditing(item.id);
                   }}
-                  className={`group absolute pointer-events-auto bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
+                  className={`group absolute pointer-events-auto bg-white dark:bg-neutral-800 rounded-2xl border border-slate-200 dark:border-neutral-700 shadow-md hover:shadow-lg hover:border-sky-300 transition overflow-hidden ${
                     !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     isSelected ? 'ring-[1.5px] ring-sky-500/85 shadow-[0_0_0_3px_rgba(14,165,233,0.12)]' : ''
-                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
                 >
                   {isEditing ? (
                     <div
@@ -5567,7 +5567,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             finishEditing(item.id);
                           }
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-semibold focus:outline-none focus:border-sky-400"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-neutral-600 bg-slate-50 dark:bg-neutral-900 text-slate-800 dark:text-neutral-100 font-semibold focus:outline-none focus:border-sky-400"
                       />
                       <input
                         type="text"
@@ -5626,7 +5626,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             setEditingId(null);
                           }
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 focus:outline-none focus:border-sky-400"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-neutral-600 bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 focus:outline-none focus:border-sky-400"
                       />
                       <textarea
                         rows={2}
@@ -5642,7 +5642,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                             ),
                           })
                         }
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 resize-none focus:outline-none focus:border-sky-400"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-neutral-600 bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 resize-none focus:outline-none focus:border-sky-400"
                       />
                       <div className="flex justify-end">
                         <button
@@ -5685,10 +5685,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                       <div className="flex items-start gap-2.5">
                         <SiteFavicon url={item.url} className="w-8 h-8 rounded-lg" />
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2 break-words">
+                          <div className="text-sm font-semibold text-slate-800 dark:text-neutral-100 leading-snug line-clamp-2 break-words">
                             {item.title || host}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 min-w-0">
+                          <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-neutral-500 min-w-0">
                             <span className="truncate">{host}</span>
                           </div>
                         </div>
@@ -5706,7 +5706,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                         </a>
                       </div>
                       {item.description && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3 break-words">
+                        <p className="text-xs text-slate-500 dark:text-neutral-400 leading-relaxed line-clamp-3 break-words">
                           {item.description}
                         </p>
                       )}
@@ -5749,9 +5749,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     height: item.height,
                   }}
                   onPointerDown={(e) => handleItemPointerDown(e, item)}
-                  className={`group absolute pointer-events-auto bg-slate-950 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-md overflow-hidden cursor-grab active:cursor-grabbing ${
+                  className={`group absolute pointer-events-auto bg-neutral-950 rounded-2xl border border-slate-200/80 dark:border-neutral-700 shadow-md overflow-hidden cursor-grab active:cursor-grabbing ${
                     isSelected ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]' : 'hover:shadow-lg'
-                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+                  } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
                 >
                   {/* Frosted-glass drag pill so video can always be dragged even while playing */}
                   <div

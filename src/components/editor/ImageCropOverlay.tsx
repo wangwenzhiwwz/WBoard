@@ -207,7 +207,7 @@ export const ImageCropOverlay: React.FC<ImageCropOverlayProps> = ({
       </div>
 
       {/* Floating Crop Action Bar */}
-      <div className="absolute left-1/2 -translate-x-1/2 -bottom-11 glass-light rounded-xl px-2 py-1 flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shadow-lg">
+      <div className="absolute left-1/2 -translate-x-1/2 -bottom-11 glass-light rounded-xl px-2 py-1 flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-neutral-200 whitespace-nowrap shadow-lg">
         <button
           type="button"
           onClick={commitCrop}
@@ -228,7 +228,7 @@ export const ImageCropOverlay: React.FC<ImageCropOverlayProps> = ({
         <button
           type="button"
           onClick={onCancel}
-          className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 flex items-center gap-1 cursor-pointer transition"
+          className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-500 dark:text-neutral-400 flex items-center gap-1 cursor-pointer transition"
         >
           <X className="w-3.5 h-3.5" />
           取消

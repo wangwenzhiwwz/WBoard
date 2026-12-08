@@ -168,18 +168,18 @@ export const Minimap: React.FC<MinimapProps> = ({
       onPointerDown={(e) => e.stopPropagation()}
       className="glass-light absolute bottom-16 right-4 z-30 rounded-2xl p-2 w-56 select-none shadow-lg"
     >
-      <div className="flex items-center justify-between px-1 pb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-300">
+      <div className="flex items-center justify-between px-1 pb-1.5 text-[11px] font-medium text-slate-500 dark:text-neutral-300">
         <span className="flex items-center gap-1.5">
           <MapIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
           画布导航
-          <span className="font-normal text-slate-400 dark:text-slate-500">{visibleItems.length}</span>
+          <span className="font-normal text-slate-400 dark:text-neutral-500">{visibleItems.length}</span>
         </span>
         <div className="flex items-center gap-0.5">
           {onFitScreen && (
             <button
               onClick={onFitScreen}
               title="画面归位 (F)"
-              className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-violet-600 cursor-pointer transition dark:hover:bg-white/10 dark:text-slate-400 dark:hover:text-violet-300"
+              className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-violet-600 cursor-pointer transition dark:hover:bg-white/10 dark:text-neutral-400 dark:hover:text-violet-300"
             >
               <LocateFixed className="w-3 h-3" />
             </button>
@@ -187,7 +187,7 @@ export const Minimap: React.FC<MinimapProps> = ({
           <button
             onClick={onToggle}
             title="收起导航图"
-            className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer transition dark:hover:bg-white/10 dark:text-slate-500 dark:hover:text-slate-200"
+            className="p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer transition dark:hover:bg-white/10 dark:text-neutral-500 dark:hover:text-neutral-200"
           >
             <X className="w-3 h-3" />
           </button>
@@ -197,7 +197,7 @@ export const Minimap: React.FC<MinimapProps> = ({
         ref={svgRef}
         viewBox={`${minX} ${minY} ${worldW} ${worldH}`}
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-32 rounded-xl bg-slate-50/80 border border-slate-200/80 cursor-crosshair touch-none dark:bg-slate-950/50 dark:border-white/10"
+        className="w-full h-32 rounded-xl bg-slate-50/80 border border-slate-200/80 cursor-crosshair touch-none dark:bg-neutral-950/50 dark:border-white/10"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

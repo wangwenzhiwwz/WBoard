@@ -651,7 +651,7 @@ export const TableCard: React.FC<TableCardProps> = ({
         isSelected
           ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
           : ''
-      } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-slate-900' : ''}`}
+      } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
     >
       {/* Top Notion-style subtle drag grip pill (appears on hover/select) */}
       <div

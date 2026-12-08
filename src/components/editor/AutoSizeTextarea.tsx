@@ -280,7 +280,7 @@ export const AutoSizeTextarea: React.FC<AutoSizeTextareaProps> = ({
         <div
           onMouseDown={(e) => e.preventDefault()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="glass-light absolute -top-11 left-0 z-50 flex items-center gap-0.5 rounded-xl px-1.5 py-1 shadow-lg text-slate-700 dark:text-zinc-200 max-w-[min(92vw,420px)] overflow-x-auto"
+          className="glass-light absolute -top-11 left-0 z-50 flex items-center gap-0.5 rounded-xl px-1.5 py-1 shadow-lg text-slate-700 dark:text-neutral-200 max-w-[min(92vw,420px)] overflow-x-auto"
         >
           {(
             [
