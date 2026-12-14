@@ -4587,8 +4587,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               if (!from || !to) return null;
               if (hiddenNodeIds.has(from.id) || hiddenNodeIds.has(to.id)) return null;
 
-              const { x1, y1, x2, y2 } = getConnectorEndpoints(from, to);
-              const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve');
+              const { x1, y1, x2, y2, axis } = getConnectorEndpoints(from, to);
+              const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve', axis);
               const isSelected = selectedConnectorId === conn.id;
               const strokeCol = isSelected ? '#E11D48' : conn.color || '#8B5CF6';
               const markerId = `arrow-${strokeCol.replace('#', '')}`;

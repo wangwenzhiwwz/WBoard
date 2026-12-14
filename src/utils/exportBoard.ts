@@ -236,6 +236,10 @@ function getItemBox(item: BoardItem): { x: number; y: number; w: number; h: numb
       ? Math.max(96, 76 + item.entries.length * 28)
       : item.type === 'table'
       ? Math.max(110, (item.title ? 46 : 16) + item.rows.length * 36)
+      : item.type === 'code'
+      ? Math.max(120, 56 + (item.code || '').split('\n').length * 20)
+      : item.type === 'text'
+      ? Math.max(40, 16 + Math.max(1, (item.text || '').split('\n').length) * 24)
       : item.height || 48;
   return { x: item.x, y: item.y, w: item.width, h };
 }
@@ -243,7 +247,7 @@ function getItemBox(item: BoardItem): { x: number; y: number; w: number; h: numb
 export function getConnectorEndpoints(
   from: BoardItem,
   to: BoardItem
-): { x1: number; y1: number; x2: number; y2: number } {
+): { x1: number; y1: number; x2: number; y2: number; axis: 'horizontal' | 'vertical' } {
   const a = getItemBox(from);
   const b = getItemBox(to);
   const acx = a.x + a.w / 2;
@@ -253,14 +257,21 @@ export function getConnectorEndpoints(
   const dx = bcx - acx;
   const dy = bcy - acy;
 
-  if (Math.abs(dx) >= Math.abs(dy)) {
+  // Compare edge-to-edge gaps so wide/tall cards anchor to the true facing side
+  // and Bezier tangents always stay perpendicular to the anchored edge.
+  const gapX = Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const gapY = Math.max(0, b.y - (a.y + a.h), a.y - (b.y + b.h));
+  const useHorizontal =
+    gapX > 0 || gapY > 0 ? gapX >= gapY : Math.abs(dx) >= Math.abs(dy);
+
+  if (useHorizontal) {
     const x1 = dx >= 0 ? a.x + a.w : a.x;
     const x2 = dx >= 0 ? b.x - 4 : b.x + b.w + 4;
-    return { x1, y1: acy, x2, y2: bcy };
+    return { x1, y1: acy, x2, y2: bcy, axis: 'horizontal' };
   }
   const y1 = dy >= 0 ? a.y + a.h : a.y;
   const y2 = dy >= 0 ? b.y - 4 : b.y + b.h + 4;
-  return { x1: acx, y1, x2: bcx, y2 };
+  return { x1: acx, y1, x2: bcx, y2, axis: 'vertical' };
 }
 
 export function buildConnectorPath(
@@ -268,15 +279,18 @@ export function buildConnectorPath(
   y1: number,
   x2: number,
   y2: number,
-  routing: 'curve' | 'orthogonal' | 'straight' = 'curve'
+  routing: 'curve' | 'orthogonal' | 'straight' = 'curve',
+  axis?: 'horizontal' | 'vertical'
 ): string {
   if (routing === 'straight') {
     return `M ${x1} ${y1} L ${x2} ${y2}`;
   }
   const adx = Math.abs(x2 - x1);
   const ady = Math.abs(y2 - y1);
+  const useHorizontal = axis ? axis === 'horizontal' : adx >= ady;
+
   if (routing === 'orthogonal') {
-    if (adx >= ady) {
+    if (useHorizontal) {
       const mx = (x1 + x2) / 2;
       const sx = x2 >= x1 ? 1 : -1;
       const sy = y2 >= y1 ? 1 : -1;
@@ -295,13 +309,13 @@ export function buildConnectorPath(
       x2 - sx * r
     } ${my} Q ${x2} ${my} ${x2} ${my + sy * r} L ${x2} ${y2}`;
   }
-  if (adx >= ady) {
-    const dx = adx * 0.45;
+  if (useHorizontal) {
+    const dx = Math.max(32, adx * 0.45);
     return `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
       x2 - (x2 >= x1 ? dx : -dx)
     } ${y2}, ${x2} ${y2}`;
   }
-  const dy = ady * 0.45;
+  const dy = Math.max(32, ady * 0.45);
   return `M ${x1} ${y1} C ${x1} ${y1 + (y2 >= y1 ? dy : -dy)}, ${x2} ${
     y2 - (y2 >= y1 ? dy : -dy)
   }, ${x2} ${y2}`;
@@ -410,8 +424,8 @@ export function buildBoardSvgString(board: Board): {
     const from = itemMap.get(conn.fromId);
     const to = itemMap.get(conn.toId);
     if (!from || !to) continue;
-    const { x1, y1, x2, y2 } = getConnectorEndpoints(from, to);
-    const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve');
+    const { x1, y1, x2, y2, axis } = getConnectorEndpoints(from, to);
+    const path = buildConnectorPath(x1, y1, x2, y2, conn.routing || 'curve', axis);
     const col = safeColor(conn.color);
     const markerId = `arr-${col.replace('#', '')}`;
     parts.push(
