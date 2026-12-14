@@ -321,22 +321,22 @@ export function buildConnectorPath(
   }
   if (useHorizontal) {
     const sx = x2 >= x1 ? 1 : -1;
-    const stem = Math.min(18, adx * 0.25);
-    const sx1 = x1 + sx * stem;
-    const sx2 = x2 - sx * stem;
-    const dx = Math.max(24, Math.abs(sx2 - sx1) * 0.48);
-    return `M ${x1} ${y1} L ${sx1} ${y1} C ${sx1 + sx * dx} ${y1}, ${
-      sx2 - sx * dx
-    } ${y2}, ${sx2} ${y2} L ${x2} ${y2}`;
+    const ctrl = Math.min(
+      Math.max(adx * 1.15, 36),
+      Math.max(adx * 0.55, ady * 0.25, Math.min(44, adx * 0.6))
+    );
+    return `M ${x1} ${y1} C ${x1 + sx * ctrl} ${y1}, ${
+      x2 - sx * ctrl
+    } ${y2}, ${x2} ${y2}`;
   }
   const sy = y2 >= y1 ? 1 : -1;
-  const stem = Math.min(18, ady * 0.25);
-  const sy1 = y1 + sy * stem;
-  const sy2 = y2 - sy * stem;
-  const dy = Math.max(24, Math.abs(sy2 - sy1) * 0.48);
-  return `M ${x1} ${y1} L ${x1} ${sy1} C ${x1} ${sy1 + sy * dy}, ${x2} ${
-    sy2 - sy * dy
-  }, ${x2} ${sy2} L ${x2} ${y2}`;
+  const ctrl = Math.min(
+    Math.max(ady * 1.15, 36),
+    Math.max(ady * 0.55, adx * 0.25, Math.min(44, ady * 0.6))
+  );
+  return `M ${x1} ${y1} C ${x1} ${y1 + sy * ctrl}, ${x2} ${
+    y2 - sy * ctrl
+  }, ${x2} ${y2}`;
 }
 
 export function buildBoardSvgString(board: Board): {
