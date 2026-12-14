@@ -45,6 +45,7 @@ import {
   Link2,
   Check,
   Palette,
+  MoreHorizontal,
 } from 'lucide-react';
 import { copyTextToClipboard, createShareLink } from '../utils/share';
 import type {
@@ -749,6 +750,25 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const [shareLoading, setShareLoading] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [headerToolsExpanded, setHeaderToolsExpanded] = useState(false);
+  const headerHoverTimerRef = useRef<number | null>(null);
+  const openHeaderTools = () => {
+    if (headerHoverTimerRef.current) {
+      window.clearTimeout(headerHoverTimerRef.current);
+      headerHoverTimerRef.current = null;
+    }
+    setHeaderToolsExpanded(true);
+  };
+  const closeHeaderToolsSoon = () => {
+    if (headerHoverTimerRef.current) window.clearTimeout(headerHoverTimerRef.current);
+    headerHoverTimerRef.current = window.setTimeout(() => {
+      setHeaderToolsExpanded(false);
+      setThemeMenuOpen(false);
+      setExportMenuOpen(false);
+    }, 220);
+  };
+  const isHeaderExpanded =
+    isMobile || headerToolsExpanded || themeMenuOpen || exportMenuOpen || shareMenuOpen;
   const headerMenusRef = useRef<HTMLDivElement>(null);
   const [hoverCanvasPos, setHoverCanvasPos] = useState<{ x: number; y: number } | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -3838,10 +3858,12 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           </div>
         )}
 
-        {/* Right: Actions + Export Menu */}
+        {/* Right: Actions + Export Menu (hover to auto-expand collapsed tools) */}
         <div
           ref={headerMenusRef}
-          className="pointer-events-auto relative h-9 flex items-center gap-0.5 sm:gap-1 glass-light rounded-xl px-1.5 shrink-0"
+          onMouseEnter={openHeaderTools}
+          onMouseLeave={closeHeaderToolsSoon}
+          className="pointer-events-auto relative h-9 flex items-center gap-0.5 sm:gap-1 glass-light rounded-xl px-1.5 shrink-0 transition-all duration-200"
         >
           {readOnly ? (
             <>
@@ -3860,11 +3882,18 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             </>
           ) : (
             <>
+          <div
+            className={`flex items-center gap-0.5 sm:gap-1 transition-all duration-200 ${
+              isHeaderExpanded
+                ? 'max-w-[260px] opacity-100 overflow-visible'
+                : 'max-w-0 opacity-0 overflow-hidden pointer-events-none'
+            }`}
+          >
           <button
             onClick={handleUndo}
             disabled={history.length === 0}
             title="撤销 (Ctrl+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition shrink-0`}
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -3872,20 +3901,27 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             title="重做 (Ctrl+Shift+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition shrink-0`}
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
-          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-neutral-700 mx-0.5" />
+          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-neutral-700 mx-0.5 shrink-0" />
           <button
             onClick={() => commitChange(autoLayoutMindMap(board.items))}
             title="一键自动对齐思维导图"
-            className="hidden sm:flex w-7 h-7 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 items-center justify-center transition cursor-pointer"
+            className="hidden sm:flex w-7 h-7 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 items-center justify-center transition cursor-pointer shrink-0"
           >
             <Sparkles className="w-3.5 h-3.5" />
           </button>
 
-          <div className="relative hidden sm:block">
+          <div
+            className="relative hidden sm:block shrink-0"
+            onMouseEnter={() => {
+              setExportMenuOpen(false);
+              setShareMenuOpen(false);
+              setThemeMenuOpen(true);
+            }}
+          >
             <button
               onClick={() => {
                 setExportMenuOpen(false);
@@ -3958,6 +3994,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 </div>
               </div>
             )}
+          </div>
           </div>
             </>
           )}
@@ -4089,7 +4126,21 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             </div>
           )}
 
-          <div className="relative">
+          <div
+            className={`flex items-center gap-0.5 sm:gap-1 transition-all duration-200 ${
+              isHeaderExpanded
+                ? 'max-w-[140px] opacity-100 overflow-visible'
+                : 'max-w-0 opacity-0 overflow-hidden pointer-events-none'
+            }`}
+          >
+          <div
+            className="relative shrink-0"
+            onMouseEnter={() => {
+              setThemeMenuOpen(false);
+              setShareMenuOpen(false);
+              setExportMenuOpen(true);
+            }}
+          >
             <button
               onClick={() => {
                 setThemeMenuOpen(false);
@@ -4170,11 +4221,23 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => setShowHelp(true)}
             title="快捷键说明 (?)"
-            className="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer dark:text-neutral-300 transition"
+            className="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer dark:text-neutral-300 transition shrink-0"
           >
             <HelpCircle className="w-3.5 h-3.5" />
           </button>
           <ThemeToggle mode={themeMode} onChange={onThemeModeChange} surface="light" compact />
+          </div>
+
+          {!isHeaderExpanded && (
+            <button
+              type="button"
+              onClick={openHeaderTools}
+              title="展开工具栏"
+              className="hidden sm:inline-flex w-6 h-7 items-center justify-center rounded-lg text-slate-400 dark:text-neutral-500 hover:text-slate-700 dark:hover:text-neutral-200 cursor-pointer"
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </header>
 
