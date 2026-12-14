@@ -3,7 +3,6 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  ArrowLeftRight,
   Bold,
   CheckSquare,
   ChevronDown,
@@ -39,7 +38,7 @@ import type {
   StickyColor,
   TextItem,
 } from '../../types/board';
-import { autoLayoutMindMap, estimateNodeHeight } from '../../utils/mindmapLayout';
+import { estimateNodeHeight } from '../../utils/mindmapLayout';
 import {
   LIST_CARD_COLORS,
   NODE_COLORS,
@@ -357,41 +356,6 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             <Plus className="w-3.5 h-3.5" />
             子节点
           </button>
-          {selectedItem.parentId !== null && (
-            <button
-              onClick={() => {
-                const nextDir: 'left' | 'right' =
-                  selectedItem.direction === 'left' ? 'right' : 'left';
-                const subtreeIds = new Set<string>([selectedItem.id]);
-                let added = true;
-                while (added) {
-                  added = false;
-                  for (const c of board.items) {
-                    if (
-                      c.type === 'mindmap' &&
-                      c.parentId &&
-                      subtreeIds.has(c.parentId) &&
-                      !subtreeIds.has(c.id)
-                    ) {
-                      subtreeIds.add(c.id);
-                      added = true;
-                    }
-                  }
-                }
-                const updated = board.items.map((i) =>
-                  i.type === 'mindmap' && subtreeIds.has(i.id)
-                    ? { ...i, direction: nextDir }
-                    : i
-                );
-                onCommitChange(autoLayoutMindMap(updated));
-              }}
-              title="切换节点到主节点左侧或右侧"
-              className="px-2 py-1 rounded-lg hover:bg-slate-900/5 dark:hover:bg-white/10 text-slate-700 dark:text-neutral-200 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5" />
-              {selectedItem.direction === 'left' ? '移至右侧' : '移至左侧'}
-            </button>
-          )}
           <button
             onClick={() => onOpenMediaModal({ mode: 'image', targetNodeId: selectedItem.id })}
             title="为节点添加图片"
