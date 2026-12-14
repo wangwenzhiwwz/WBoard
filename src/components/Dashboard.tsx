@@ -475,20 +475,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
         </div>
 
-        <div className="p-4">
-          <button
-            onClick={() => {
-              openNewBoardModal();
-              setSidebarOpen(false);
-            }}
-            className="wb-brand-gradient-strong w-full py-2.5 px-4 rounded-xl text-white font-medium text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-200/50 dark:shadow-none hover:brightness-110 active:scale-[0.99] transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            新建画板
-          </button>
-        </div>
-
-        <nav className="px-3 space-y-1">
+        <nav className="px-3 pt-3 space-y-1">
           <button
             onClick={() => {
               setActiveTab('all');
@@ -810,14 +797,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             导入
           </button>
           <button
             onClick={handleExportAllBackup}
-            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 hover:bg-slate-50 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="py-2 px-2.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             全量备份
@@ -933,15 +920,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-8">
           <div className="max-w-[1440px] mx-auto">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="wb-brand-gradient inline-block w-6 h-1 rounded-full" />
-                  <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-neutral-500">
-                    {activeTab === 'all' ? 'My Workspace' : activeTab === 'starred' ? 'Favorites' : activeTab === 'templates' ? 'Templates' : 'Trash'}
-                  </span>
-                </div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-neutral-50 tracking-tight flex flex-wrap items-center gap-1.5">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-neutral-50 tracking-tight flex flex-wrap items-center gap-1.5">
                   {activeTab === 'all' && activeFolder ? (
                     <>
                       <button
@@ -994,15 +975,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </>
                   )}
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-neutral-400 mt-1">
-                  {activeTab === 'templates'
-                    ? '选择模板快速新建画板，或新增、编辑自定义模板'
-                    : activeTab === 'trash'
-                    ? '已删除的画板可在此恢复或永久清除'
-                    : activeTab === 'all'
-                    ? '可新建子文件夹或将画板拖入文件夹进行层级管理'
-                    : '点击任意画板进入无限画布编辑模式'}
-                </p>
               </div>
 
               {activeTab === 'all' && (
@@ -1263,22 +1235,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <FolderOpen className="relative w-6 h-6" />
                 </div>
                 <div className="text-slate-700 dark:text-neutral-200 font-medium mb-1">暂无画板</div>
-                <div className="text-slate-400 dark:text-neutral-500 text-sm mb-5">
+                <div className="text-slate-400 dark:text-neutral-500 text-sm">
                   {searchQuery
                     ? '没有找到匹配的画板，换个关键词试试'
                     : activeTab === 'trash'
                     ? '回收站是空的'
-                    : '点击左上角「新建画板」开始你的创作'}
+                    : '点击右上角「新建画板」开始你的创作'}
                 </div>
-                {activeTab !== 'trash' && (
-                  <button
-                    onClick={openNewBoardModal}
-                    className="wb-brand-gradient-strong px-4 py-2 rounded-xl text-white text-sm font-medium inline-flex items-center gap-1.5 shadow-lg shadow-rose-200/40 dark:shadow-none hover:brightness-110 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    新建画板
-                  </button>
-                )}
               </div>
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -1383,7 +1346,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onClick={() =>
                               setMenuOpenId(menuOpenId === board.id ? null : board.id)
                             }
-                            className="p-1.5 rounded-lg text-slate-400 dark:text-neutral-500 hover:text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 dark:text-neutral-500 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
@@ -1394,7 +1357,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 <>
                                   <button
                                     onClick={() => startRename(board)}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:bg-neutral-900 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     重命名
