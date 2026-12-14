@@ -41,11 +41,11 @@ function highlightCodeLine(line: string, isDark: boolean): React.ReactNode {
       tok.startsWith('#') ||
       tok.startsWith('--')
     ) {
-      cls = isDark ? 'text-slate-500 italic' : 'text-slate-400 italic';
+      cls = isDark ? 'text-neutral-500 italic' : 'text-[#8c8a82] italic';
     } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
-      cls = isDark ? 'text-emerald-400' : 'text-emerald-700';
+      cls = isDark ? 'text-emerald-400' : 'text-[#2f7d5b]';
     } else if (/^\d/.test(tok)) {
-      cls = isDark ? 'text-amber-300' : 'text-amber-700';
+      cls = isDark ? 'text-pink-400' : 'text-[#9b2c6b]';
     } else if (
       tok === 'true' ||
       tok === 'false' ||
@@ -58,9 +58,9 @@ function highlightCodeLine(line: string, isDark: boolean): React.ReactNode {
       tok === 'FALSE' ||
       tok === 'NULL'
     ) {
-      cls = isDark ? 'text-orange-300' : 'text-orange-700';
+      cls = isDark ? 'text-amber-300' : 'text-[#8a5a19]';
     } else {
-      cls = isDark ? 'text-violet-400 font-medium' : 'text-violet-700 font-medium';
+      cls = isDark ? 'text-violet-400' : 'text-[#9b2c6b]';
     }
 
     nodes.push(
@@ -101,8 +101,8 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dirtyRef = useRef(false);
 
-  const showLineNumbers = item.showLineNumbers !== false;
-  const wrapLines = Boolean(item.wrapLines);
+  const showLineNumbers = item.showLineNumbers === true;
+  const wrapLines = item.wrapLines !== false;
   const lines = (item.code || '').split('\n');
 
   const syncHeight = (el: HTMLTextAreaElement | null) => {
@@ -182,119 +182,106 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
     <div
       style={{ left: item.x, top: item.y, width: item.width }}
       onPointerDown={onPointerDown}
-      className={`group/code absolute pointer-events-auto rounded-lg border transition-shadow select-none ${
+      className={`group/code absolute pointer-events-auto rounded-lg border transition-shadow select-none cursor-grab active:cursor-grabbing ${
         isDark
-          ? 'bg-[#0d0d10] border-[#27272a] text-zinc-200 shadow-[0_2px_12px_rgba(0,0,0,0.65)]'
-          : 'bg-[#f7f6f3] border-[#e6e5e1] text-[#37352f] shadow-[0_1px_4px_rgba(15,15,15,0.06)]'
+          ? 'bg-[#161616] border-white/[0.07] text-neutral-200 shadow-[0_4px_18px_rgba(0,0,0,0.65)]'
+          : 'bg-[#f7f6f3] border-black/[0.04] text-[#37352f]'
       } ${
         isSelected
-          ? 'ring-[1.5px] ring-violet-500/85 shadow-[0_0_0_3px_rgba(139,92,246,0.14)]'
+          ? 'ring-[1.5px] ring-sky-500/80 shadow-[0_0_0_3px_rgba(14,165,233,0.12)]'
           : ''
       } ${isConnSource ? 'ring-2 ring-violet-500 ring-offset-2 dark:ring-offset-neutral-900' : ''}`}
     >
-      {/* Notion-style compact header bar */}
+      {/* Hover-only Notion-style floating controls */}
       <div
-        className={`px-3 py-1.5 flex items-center justify-between gap-2 border-b text-[11px] cursor-grab active:cursor-grabbing ${
-          isDark ? 'border-[#2c2c35] bg-[#24242c]/70' : 'border-[#e8e7e3] bg-[#efefec]/70'
-        } rounded-t-lg`}
+        className={`absolute top-2 left-3 z-10 flex items-center gap-1 transition-opacity duration-150 ${
+          isEditing ? 'opacity-100' : 'opacity-0 group-hover/code:opacity-100'
+        }`}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <select
-            value={item.language || 'typescript'}
-            onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              onUpdateItem({ ...item, language: e.target.value }, true)
-            }
-            aria-label="编程语言"
-            className={`px-1.5 py-0.5 rounded text-[11px] font-medium bg-transparent cursor-pointer focus:outline-none ${
-              isDark
-                ? 'text-slate-300 hover:bg-white/10'
-                : 'text-slate-600 hover:bg-black/5'
-            }`}
-          >
-            {CODE_LANGUAGES.map((lang) => (
-              <option
-                key={lang.id}
-                value={lang.id}
-                className={isDark ? 'bg-[#24242c] text-slate-200' : 'bg-white text-slate-800'}
-              >
-                {lang.label}
-              </option>
-            ))}
-          </select>
+        <select
+          value={item.language || 'plaintext'}
+          onPointerDown={(e) => e.stopPropagation()}
+          onChange={(e) =>
+            onUpdateItem({ ...item, language: e.target.value }, true)
+          }
+          aria-label="编程语言"
+          className={`px-1.5 py-0.5 rounded text-[11px] font-medium bg-transparent cursor-pointer focus:outline-none ${
+            isDark
+              ? 'text-neutral-400 hover:text-neutral-200 hover:bg-white/10'
+              : 'text-[#787774] hover:text-[#37352f] hover:bg-black/5'
+          }`}
+        >
+          {CODE_LANGUAGES.map((lang) => (
+            <option
+              key={lang.id}
+              value={lang.id}
+              className={isDark ? 'bg-neutral-900 text-neutral-200' : 'bg-white text-slate-800'}
+            >
+              {lang.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
-          <input
-            value={item.title || ''}
-            placeholder="文件名..."
-            onPointerDown={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              dirtyRef.current = true;
-              onUpdateItem({ ...item, title: e.target.value }, false);
-            }}
-            onBlur={commitIfDirty}
-            className={`min-w-0 flex-1 bg-transparent text-[11px] font-mono focus:outline-none placeholder:opacity-0 group-hover/code:placeholder:opacity-45 focus:placeholder:opacity-45 ${
-              isDark ? 'text-slate-400' : 'text-slate-500'
-            }`}
-          />
-        </div>
+      <div
+        className={`absolute top-2 right-2.5 z-10 flex items-center gap-1 transition-opacity duration-150 ${
+          copied ? 'opacity-100' : 'opacity-0 group-hover/code:opacity-100'
+        }`}
+      >
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() =>
+            onUpdateItem({ ...item, wrapLines: !wrapLines }, true)
+          }
+          title={wrapLines ? '取消自动换行' : '自动换行'}
+          className={`p-1 rounded-md transition cursor-pointer ${
+            isDark
+              ? 'bg-neutral-800/80 text-neutral-400 hover:text-neutral-100 hover:bg-neutral-700/80'
+              : 'bg-black/[0.04] text-[#787774] hover:text-[#37352f] hover:bg-black/[0.08]'
+          }`}
+        >
+          <WrapText className="w-3.5 h-3.5" />
+        </button>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() =>
-              onUpdateItem({ ...item, wrapLines: !wrapLines }, true)
-            }
-            title={wrapLines ? '取消自动换行' : '自动换行'}
-            className={`p-1 rounded transition cursor-pointer ${
-              wrapLines
-                ? 'bg-sky-500/15 text-sky-500'
-                : isDark
-                ? 'text-slate-400 hover:text-slate-200 hover:bg-white/10'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-black/5'
-            }`}
-          >
-            <WrapText className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={handleCopy}
-            title="复制代码"
-            className={`px-1.5 py-0.5 rounded flex items-center gap-1 transition cursor-pointer ${
-              copied
-                ? 'text-emerald-500'
-                : isDark
-                ? 'text-slate-400 hover:text-slate-200 hover:bg-white/10'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-black/5'
-            }`}
-          >
-            {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-            <span>{copied ? '已复制' : '复制'}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={handleCopy}
+          title="复制代码"
+          className={`px-2 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
+            copied
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : isDark
+              ? 'bg-neutral-800/80 text-neutral-300 hover:text-white hover:bg-neutral-700/80'
+              : 'bg-black/[0.04] text-[#55534e] hover:text-[#37352f] hover:bg-black/[0.08]'
+          }`}
+        >
+          {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+          <span>{copied ? '已复制' : '复制'}</span>
+        </button>
       </div>
 
       {/* Code editor / highlighted viewer */}
       <div
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          if (!isEditing) {
-            setIsEditing(true);
-            requestAnimationFrame(() => textareaRef.current?.focus());
-          }
+        onPointerDown={(e) => {
+          if (isEditing) e.stopPropagation();
         }}
-        className={`relative flex font-mono text-[12.5px] leading-[1.55] rounded-b-lg ${
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          setIsEditing(true);
+          requestAnimationFrame(() => textareaRef.current?.focus());
+        }}
+        className={`relative flex font-mono text-[13px] leading-[1.6] rounded-lg ${
           wrapLines ? '' : 'overflow-x-auto'
         }`}
       >
-        {/* Line numbers gutter */}
+        {/* Optional line numbers gutter */}
         {showLineNumbers && (
           <div
             aria-hidden="true"
-            className={`shrink-0 py-3 pl-3 pr-2.5 text-right select-none tabular-nums text-[11px] leading-[1.76] ${
-              isDark ? 'text-slate-600' : 'text-slate-400'
+            className={`shrink-0 py-5 pl-4 pr-2 text-right select-none tabular-nums text-[11px] leading-[1.89] ${
+              isDark ? 'text-neutral-600' : 'text-neutral-400'
             }`}
           >
             {lines.map((_, idx) => (
@@ -307,8 +294,8 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
         <div className="relative flex-1 min-w-0">
           {!isEditing && (
             <pre
-              className={`py-3 pr-3 ${showLineNumbers ? 'pl-1' : 'pl-3.5'} min-h-[76px] m-0 font-mono text-[12.5px] leading-[1.55] cursor-text select-text ${
-                wrapLines ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+              className={`py-5 pr-5 ${showLineNumbers ? 'pl-1' : 'pl-5'} min-h-[72px] m-0 font-mono text-[13px] leading-[1.6] select-text ${
+                wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'
               }`}
             >
               {item.code ? (
@@ -316,7 +303,7 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
                   <div key={i}>{highlightCodeLine(line, isDark)}</div>
                 ))
               ) : (
-                <span className="opacity-35">// 点击输入代码...</span>
+                <span className="opacity-35">// 双击输入代码...</span>
               )}
             </pre>
           )}
@@ -339,10 +326,10 @@ export const CodeBlockCard: React.FC<CodeBlockCardProps> = ({
               commitIfDirty();
             }}
             onKeyDown={handleKeyDown}
-            className={`w-full py-3 pr-3 ${
-              showLineNumbers ? 'pl-1' : 'pl-3.5'
-            } min-h-[76px] block resize-none overflow-hidden bg-transparent font-mono text-[12.5px] leading-[1.55] focus:outline-none placeholder:opacity-35 ${
-              wrapLines ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+            className={`w-full py-5 pr-5 ${
+              showLineNumbers ? 'pl-1' : 'pl-5'
+            } min-h-[72px] block resize-none overflow-hidden bg-transparent font-mono text-[13px] leading-[1.6] cursor-text focus:outline-none placeholder:opacity-35 ${
+              wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'
             } ${!isEditing ? 'absolute inset-0 opacity-0 pointer-events-none' : ''}`}
           />
         </div>
