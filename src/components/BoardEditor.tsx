@@ -34,7 +34,6 @@ import {
   FileCode2,
   FileText,
   FileJson,
-  ChevronDown,
   ExternalLink,
   ListTodo,
   Table2,
@@ -45,6 +44,7 @@ import {
   GripHorizontal,
   Link2,
   Check,
+  Palette,
 } from 'lucide-react';
 import { copyTextToClipboard, createShareLink } from '../utils/share';
 import type {
@@ -3629,20 +3629,20 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       {/* Top Floating Header */}
       <header className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
         {/* Left: Back + Brand + Title */}
-        <div className="pointer-events-auto h-11 flex items-center gap-1.5 sm:gap-2 glass-light rounded-2xl px-2 sm:px-3 min-w-0">
+        <div className="pointer-events-auto h-9 flex items-center gap-1 sm:gap-1.5 glass-light rounded-xl px-1.5 sm:px-2 min-w-0">
           <button
             onClick={onBack}
             title={isTemplateMode ? '保存并返回模板中心' : '返回画板管理'}
-            className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-neutral-400 dark:hover:bg-neutral-700/60"
+            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0 dark:text-neutral-400 dark:hover:bg-neutral-800"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5" />
           </button>
 
           <span className="hidden sm:inline-flex">
-            <BrandLogo size={26} />
+            <BrandLogo size={22} />
           </span>
 
-          <div className="hidden sm:block h-5 w-px bg-slate-200 shrink-0" />
+          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-neutral-700 shrink-0" />
 
           {isTemplateMode && (
             <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 dark:text-violet-200 text-[11px] font-semibold shrink-0">
@@ -3841,17 +3841,17 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
         {/* Right: Actions + Export Menu */}
         <div
           ref={headerMenusRef}
-          className="pointer-events-auto relative h-11 flex items-center gap-1 sm:gap-1.5 glass-light rounded-2xl px-2 sm:px-2.5 shrink-0"
+          className="pointer-events-auto relative h-9 flex items-center gap-0.5 sm:gap-1 glass-light rounded-xl px-1.5 shrink-0"
         >
           {readOnly ? (
             <>
-              <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-[11px] font-medium text-slate-600 dark:text-neutral-300">
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-900/5 dark:bg-white/10 text-[11px] font-medium text-slate-600 dark:text-neutral-300">
                 只读分享
               </span>
               {onSaveSharedCopy && (
                 <button
                   onClick={onSaveSharedCopy}
-                  className="h-8 px-3 rounded-xl wb-brand-gradient-strong text-white text-xs font-medium flex items-center gap-1.5 shadow-sm hover:brightness-110 transition cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg wb-brand-gradient-strong text-white text-[11px] font-medium flex items-center gap-1 shadow-sm hover:brightness-110 transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>保存到我的画板</span>
@@ -3864,40 +3864,42 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="撤销 (Ctrl+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition`}
           >
-            <Undo2 className="w-4 h-4" />
+            <Undo2 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleRedo}
             disabled={redoStack.length === 0}
             title="重做 (Ctrl+Shift+Z)"
-            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-8 h-8 items-center justify-center rounded-xl text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:bg-neutral-800 disabled:opacity-30 cursor-pointer`}
+            className={`${showMobileWaterfall ? 'hidden sm:inline-flex' : 'inline-flex'} w-7 h-7 items-center justify-center rounded-lg text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800 disabled:opacity-30 cursor-pointer transition`}
           >
-            <Redo2 className="w-4 h-4" />
+            <Redo2 className="w-3.5 h-3.5" />
           </button>
-          <div className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" />
+          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-neutral-700 mx-0.5" />
           <button
             onClick={() => commitChange(autoLayoutMindMap(board.items))}
             title="一键自动对齐思维导图"
-            className="hidden sm:flex h-8 px-2.5 rounded-xl bg-violet-50 dark:bg-violet-500/20 hover:bg-violet-100 dark:hover:bg-violet-500/30 text-violet-700 dark:text-violet-200 text-xs font-medium items-center gap-1.5 transition cursor-pointer"
+            className="hidden sm:flex w-7 h-7 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 items-center justify-center transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>整理导图</span>
           </button>
 
           <div className="relative hidden sm:block">
             <button
               onClick={() => {
                 setExportMenuOpen(false);
+                setShareMenuOpen(false);
                 setThemeMenuOpen((v) => !v);
               }}
               title="导图主题与分支样式"
-              className="h-8 px-2.5 rounded-xl text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+              className={`w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer ${
+                themeMenuOpen
+                  ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300'
+                  : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800'
+              }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span className="hidden sm:inline">主题</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-neutral-500" />
+              <Palette className="w-3.5 h-3.5" />
             </button>
             {themeMenuOpen && (
               <div className="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-neutral-800 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-2 z-50 text-xs text-slate-700 dark:text-neutral-200">
@@ -3992,7 +3994,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                   }
                 }}
                 title="生成直接分享链接"
-                className="h-8 px-2.5 rounded-xl bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+                className="h-7 px-2 rounded-lg bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-[11px] font-medium flex items-center gap-1 transition cursor-pointer"
               >
                 <Link2 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">分享</span>
@@ -4095,11 +4097,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 setExportMenuOpen((v) => !v);
               }}
               title="导出画板"
-              className="h-8 px-2 sm:px-2.5 rounded-xl text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:bg-neutral-800 text-xs font-medium flex items-center gap-1 cursor-pointer"
+              className={`w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer ${
+                exportMenuOpen
+                  ? 'bg-slate-100 dark:bg-neutral-800 text-slate-900 dark:text-white'
+                  : 'text-slate-600 dark:text-neutral-300 hover:bg-slate-100 dark:hover:bg-neutral-800'
+              }`}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">导出</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 dark:text-neutral-500" />
             </button>
             {exportMenuOpen && (
               <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-neutral-800 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-1.5 z-50 text-xs text-slate-700 dark:text-neutral-200">
@@ -4166,11 +4170,11 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           <button
             onClick={() => setShowHelp(true)}
             title="快捷键说明 (?)"
-            className="hidden sm:inline-flex w-8 h-8 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:bg-neutral-800 cursor-pointer dark:text-neutral-300"
+            className="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer dark:text-neutral-300 transition"
           >
-            <HelpCircle className="w-4 h-4" />
+            <HelpCircle className="w-3.5 h-3.5" />
           </button>
-          <ThemeToggle mode={themeMode} onChange={onThemeModeChange} surface="light" />
+          <ThemeToggle mode={themeMode} onChange={onThemeModeChange} surface="light" compact />
         </div>
       </header>
 

@@ -39,9 +39,13 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const CurrentIcon = current.icon;
   const dark = surface === 'dark';
 
+  const sizeClass = compact
+    ? 'w-7 h-7 flex items-center justify-center rounded-lg'
+    : 'p-2 rounded-xl';
+
   const triggerClass = dark
-    ? 'p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer'
-    : 'p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-700/60';
+    ? `${sizeClass} text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer`
+    : `${sizeClass} text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-700/60`;
 
   const menuClass = dark
     ? 'glass-dark absolute right-0 top-full mt-2 w-36 rounded-xl p-1.5 z-50'
