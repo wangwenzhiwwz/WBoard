@@ -320,15 +320,23 @@ export function buildConnectorPath(
     } ${my} Q ${x2} ${my} ${x2} ${my + sy * r} L ${x2} ${y2}`;
   }
   if (useHorizontal) {
-    const dx = Math.max(32, adx * 0.45);
-    return `M ${x1} ${y1} C ${x1 + (x2 >= x1 ? dx : -dx)} ${y1}, ${
-      x2 - (x2 >= x1 ? dx : -dx)
-    } ${y2}, ${x2} ${y2}`;
+    const sx = x2 >= x1 ? 1 : -1;
+    const stem = Math.min(18, adx * 0.25);
+    const sx1 = x1 + sx * stem;
+    const sx2 = x2 - sx * stem;
+    const dx = Math.max(24, Math.abs(sx2 - sx1) * 0.48);
+    return `M ${x1} ${y1} L ${sx1} ${y1} C ${sx1 + sx * dx} ${y1}, ${
+      sx2 - sx * dx
+    } ${y2}, ${sx2} ${y2} L ${x2} ${y2}`;
   }
-  const dy = Math.max(32, ady * 0.45);
-  return `M ${x1} ${y1} C ${x1} ${y1 + (y2 >= y1 ? dy : -dy)}, ${x2} ${
-    y2 - (y2 >= y1 ? dy : -dy)
-  }, ${x2} ${y2}`;
+  const sy = y2 >= y1 ? 1 : -1;
+  const stem = Math.min(18, ady * 0.25);
+  const sy1 = y1 + sy * stem;
+  const sy2 = y2 - sy * stem;
+  const dy = Math.max(24, Math.abs(sy2 - sy1) * 0.48);
+  return `M ${x1} ${y1} L ${x1} ${sy1} C ${x1} ${sy1 + sy * dy}, ${x2} ${
+    sy2 - sy * dy
+  }, ${x2} ${sy2} L ${x2} ${y2}`;
 }
 
 export function buildBoardSvgString(board: Board): {
