@@ -5060,7 +5060,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     setEditingBlockIndex(null);
                     startEditing(item.id);
                   }}
-                  className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm p-4 flex flex-col justify-between transition-shadow ${
+                  className={`group absolute pointer-events-auto rounded-xl border ${stickyBg} ${stickyBorder} ${stickyText} shadow-sm dark:shadow-[0_10px_28px_rgba(0,0,0,0.65)] p-4 flex flex-col justify-between transition-shadow ${
                     !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     isSelected
@@ -5291,9 +5291,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     !isEditing && tool === 'select' ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     item.hasBg
-                      ? 'bg-white dark:bg-neutral-800 border border-slate-200/90 dark:border-neutral-700 shadow-sm'
+                      ? 'bg-white dark:bg-neutral-900 border border-slate-200/90 dark:border-neutral-800 shadow-sm dark:shadow-[0_8px_24px_rgba(0,0,0,0.6)]'
                       : 'hover:bg-white/40 dark:hover:bg-white/10'
-                  } ${isSelected ? 'ring-[1.5px] ring-sky-500/75 bg-white/80 dark:bg-neutral-800/90 shadow-[0_0_0_3px_rgba(14,165,233,0.1)]' : ''} ${
+                  } ${isSelected ? 'ring-[1.5px] ring-sky-500/75 bg-white/80 dark:bg-neutral-900/90 shadow-[0_0_0_3px_rgba(14,165,233,0.1)]' : ''} ${
                     isConnSource ? 'ring-2 ring-violet-500' : ''
                   }`}
                 >
@@ -6059,9 +6059,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 top: Math.round(hoverCanvasPos.y - 24),
                 width: 116,
               }}
-              className="absolute pointer-events-none rounded-xl bg-white/85 border-2 border-dashed border-violet-400 shadow-sm px-5 py-2.5 opacity-75"
+              className="absolute pointer-events-none rounded-xl bg-white/85 dark:bg-neutral-900/90 border-2 border-dashed border-violet-400 shadow-sm px-5 py-2.5 opacity-75"
             >
-              <div className="font-semibold text-center text-[15px] text-slate-800">
+              <div className="font-semibold text-center text-[15px] text-slate-800 dark:text-neutral-100">
                 中心主题
               </div>
             </div>
@@ -6088,7 +6088,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                     width: 280,
                     height: 210,
                   }}
-                  className={`absolute pointer-events-none rounded-lg border-2 border-dashed ${st.bg} ${st.border} ${st.text} shadow-sm p-4 opacity-75`}
+                  className={`absolute pointer-events-none rounded-lg border-2 border-dashed ${isDark ? `${st.darkBg} ${st.darkBorder} ${st.darkText}` : `${st.bg} ${st.border} ${st.text}`} shadow-sm p-4 opacity-75`}
                 >
                   <span className="text-sm opacity-60 italic">点击放置便签...</span>
                 </div>
@@ -6102,18 +6102,18 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 top: Math.round(hoverCanvasPos.y - 60),
                 width: 280,
               }}
-              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 shadow-sm overflow-hidden opacity-80"
+              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 dark:bg-neutral-900/90 shadow-sm overflow-hidden opacity-80"
             >
               <div className="h-1.5 w-full bg-violet-500" />
               <div className="p-3.5 space-y-2">
-                <div className="text-sm font-bold text-slate-800">待办清单</div>
-                <div className="space-y-1.5 text-xs text-slate-500">
+                <div className="text-sm font-bold text-slate-800 dark:text-neutral-100">待办清单</div>
+                <div className="space-y-1.5 text-xs text-slate-500 dark:text-neutral-400">
                   <div className="flex items-center gap-2">
-                    <span className="w-3.5 h-3.5 rounded border border-slate-300 inline-block" />
+                    <span className="w-3.5 h-3.5 rounded border border-slate-300 dark:border-neutral-600 inline-block" />
                     <span>第一项任务</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="w-3.5 h-3.5 rounded border border-slate-300 inline-block" />
+                    <span className="w-3.5 h-3.5 rounded border border-slate-300 dark:border-neutral-600 inline-block" />
                     <span>第二项任务</span>
                   </div>
                 </div>
@@ -6128,18 +6128,18 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 top: Math.round(hoverCanvasPos.y - 80),
                 width: 420,
               }}
-              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 shadow-sm overflow-hidden opacity-80"
+              className="absolute pointer-events-none rounded-2xl border-2 border-dashed border-violet-400 bg-white/85 dark:bg-neutral-900/90 shadow-sm overflow-hidden opacity-80"
             >
               <div className="h-1.5 w-full bg-violet-500" />
-              <div className="grid grid-cols-3 text-xs text-slate-500">
-                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-r border-slate-200">列 1</div>
-                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-r border-slate-200">列 2</div>
-                <div className="px-2.5 py-2 font-semibold bg-slate-50 border-b border-slate-200">列 3</div>
-                <div className="px-2.5 py-2 border-b border-r border-slate-200 h-8" />
-                <div className="px-2.5 py-2 border-b border-r border-slate-200 h-8" />
-                <div className="px-2.5 py-2 border-b border-slate-200 h-8" />
-                <div className="px-2.5 py-2 border-r border-slate-200 h-8" />
-                <div className="px-2.5 py-2 border-r border-slate-200 h-8" />
+              <div className="grid grid-cols-3 text-xs text-slate-500 dark:text-neutral-400">
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 dark:bg-neutral-800 border-b border-r border-slate-200 dark:border-neutral-700">列 1</div>
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 dark:bg-neutral-800 border-b border-r border-slate-200 dark:border-neutral-700">列 2</div>
+                <div className="px-2.5 py-2 font-semibold bg-slate-50 dark:bg-neutral-800 border-b border-slate-200 dark:border-neutral-700">列 3</div>
+                <div className="px-2.5 py-2 border-b border-r border-slate-200 dark:border-neutral-700 h-8" />
+                <div className="px-2.5 py-2 border-b border-r border-slate-200 dark:border-neutral-700 h-8" />
+                <div className="px-2.5 py-2 border-b border-slate-200 dark:border-neutral-700 h-8" />
+                <div className="px-2.5 py-2 border-r border-slate-200 dark:border-neutral-700 h-8" />
+                <div className="px-2.5 py-2 border-r border-slate-200 dark:border-neutral-700 h-8" />
                 <div className="px-2.5 py-2 h-8" />
               </div>
             </div>
@@ -6153,9 +6153,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 width: 160,
                 height: 64,
               }}
-              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-blue-500 bg-white/85 shadow-sm flex items-center justify-center opacity-80"
+              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-blue-500 bg-white/85 dark:bg-neutral-900/90 shadow-sm flex items-center justify-center opacity-80"
             >
-              <span className="text-xs font-semibold text-slate-600">流程节点</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-neutral-300">流程节点</span>
             </div>
           )}
 
@@ -6166,9 +6166,9 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 top: Math.round(hoverCanvasPos.y - 16),
                 width: 260,
               }}
-              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-sky-400 bg-white/70 px-3 py-2 opacity-75"
+              className="absolute pointer-events-none rounded-xl border-2 border-dashed border-sky-400 bg-white/70 dark:bg-neutral-900/80 px-3 py-2 opacity-75"
             >
-              <div className="text-xl text-slate-500">点击输入文字...</div>
+              <div className="text-xl text-slate-500 dark:text-neutral-400">点击输入文字...</div>
             </div>
           )}
 

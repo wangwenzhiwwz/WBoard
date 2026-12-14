@@ -322,7 +322,7 @@ export function resolveNodeThemeDark(
  * Keeps the original hue but raises lightness for dark colors; leaves already
  * light colors untouched. Used for user-authored text colors (quick text).
  */
-export function ensureLightText(hex: string | undefined, fallback = '#E2E8F0'): string {
+export function ensureLightText(hex: string | undefined, fallback = '#E5E5E5'): string {
   if (!hex || typeof hex !== 'string') return fallback;
   let m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   let r: number, g: number, b: number;
