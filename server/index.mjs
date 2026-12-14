@@ -439,6 +439,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(req, res, 405, { ok: false, error: 'Method not allowed' });
     }
 
+    if (pathname === '/api/shares' && req.method === 'POST') {
+      const payload = await readJsonBody(req, res);
+      if (payload === null) return;
+      const board = payload && typeof payload === 'object' ? payload.board : null;
+      if (!board || typeof board !== 'object' || !Array.isArray(board.items)) {
+        return sendJson(req, res, 400, { ok: false, error: 'Invalid board payload' });
+      }
+      const shareId = crypto.randomBytes(8).toString('base64url');
+      const saved = await store.saveShare(shareId, board);
+      return sendJson(req, res, 200, { ok: true, id: saved.id, createdAt: saved.createdAt });
+    }
+
+    if (pathname.startsWith('/api/shares/') && req.method === 'GET') {
+      const shareId = decodeURIComponent(pathname.slice('/api/shares/'.length));
+      const shared = await store.getShare(shareId);
+      if (!shared) {
+        return sendJson(req, res, 404, { ok: false, error: '分享链接不存在或已失效' });
+      }
+      return sendJson(req, res, 200, {
+        ok: true,
+        id: shared.id,
+        createdAt: shared.createdAt,
+        board: shared.board,
+      });
+    }
+
     return sendJson(req, res, 404, { ok: false, error: 'Not found' });
   } catch (err) {
     const status = err && err.statusCode ? err.statusCode : 500;

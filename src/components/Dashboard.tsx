@@ -24,7 +24,9 @@ import {
   Menu,
   AlertTriangle,
   LayoutTemplate,
+  Link2,
 } from 'lucide-react';
+import { createShareLink } from '../utils/share';
 import type { Board, BoardTemplate } from '../types/board';
 import { formatRelativeTime } from '../utils/media';
 import { getStorageUsageBytes } from '../utils/storage';
@@ -1355,6 +1357,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <div className="absolute right-0 bottom-full mb-1 w-40 bg-white dark:bg-neutral-900 rounded-xl shadow-xl border border-slate-200 dark:border-neutral-700 py-1.5 z-30 text-xs">
                               {!board.trashed ? (
                                 <>
+                                  <button
+                                    onClick={async () => {
+                                      setMenuOpenId(null);
+                                      try {
+                                        const res = await createShareLink(board);
+                                        onNotify?.(
+                                          res.copied
+                                            ? '已生成并复制分享链接'
+                                            : `分享链接已生成：${res.url}`,
+                                          'success'
+                                        );
+                                      } catch (err) {
+                                        onNotify?.(
+                                          err instanceof Error ? err.message : '生成分享链接失败',
+                                          'error'
+                                        );
+                                      }
+                                    }}
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-sky-600 dark:text-sky-400 cursor-pointer"
+                                  >
+                                    <Link2 className="w-3.5 h-3.5" />
+                                    分享链接
+                                  </button>
                                   <button
                                     onClick={() => startRename(board)}
                                     className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-neutral-800 flex items-center gap-2 text-slate-700 dark:text-neutral-200 cursor-pointer"

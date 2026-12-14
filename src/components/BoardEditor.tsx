@@ -43,7 +43,10 @@ import {
   Copy,
   Map as MapIcon,
   GripHorizontal,
+  Link2,
+  Check,
 } from 'lucide-react';
+import { copyTextToClipboard, createShareLink } from '../utils/share';
 import type {
   Board,
   BoardItem,
@@ -127,6 +130,8 @@ import { ThemeToggle } from './ThemeToggle';
 interface BoardEditorProps {
   board: Board;
   isTemplateMode?: boolean;
+  readOnly?: boolean;
+  onSaveSharedCopy?: () => void;
   onUpdateBoard: (updated: Board) => void;
   onBack: () => void;
   onNotify?: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
@@ -617,6 +622,8 @@ function keepMindMapWidths(before: BoardItem[], after: BoardItem[]): BoardItem[]
 export const BoardEditor: React.FC<BoardEditorProps> = ({
   board,
   isTemplateMode = false,
+  readOnly = false,
+  onSaveSharedCopy,
   onUpdateBoard,
   onBack,
   onNotify,
@@ -646,7 +653,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
     midY: number;
   } | null>(null);
 
-  const [tool, setTool] = useState<ToolType>('select');
+  const [tool, setTool] = useState<ToolType>(readOnly ? 'hand' : 'select');
   const [spacePressed, setSpacePressed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedConnectorId, setSelectedConnectorId] = useState<string | null>(null);
@@ -738,6 +745,10 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
   const [showMinimap, setShowMinimap] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
   const headerMenusRef = useRef<HTMLDivElement>(null);
   const [hoverCanvasPos, setHoverCanvasPos] = useState<{ x: number; y: number } | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -823,6 +834,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
   const startEditing = useCallback(
     (id: string | null) => {
+      if (readOnly) return;
       // The click/dblclick tail of a drag is not a request to edit.
       if (id && Date.now() - lastDragEndAtRef.current < DRAG_EDIT_GRACE_MS) return;
       editStartedAtRef.current = Date.now();
@@ -2607,6 +2619,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
   // Double-click empty canvas -> Quick insert text
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
+    if (readOnly) return;
     if (e.target !== e.currentTarget) return;
     if (tool !== 'select') return;
     const pos = screenToCanvas(e.clientX, e.clientY);
@@ -3353,7 +3366,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
   // Handle item click (including Connector mode)
   const handleItemPointerDown = (e: React.PointerEvent, item: BoardItem) => {
-    if (spacePressed || tool === 'hand' || e.button === 1) return;
+    if (readOnly || spacePressed || tool === 'hand' || e.button === 1) return;
     e.stopPropagation();
 
     if (tool === 'connector') {
@@ -3830,6 +3843,23 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
           ref={headerMenusRef}
           className="pointer-events-auto relative h-11 flex items-center gap-1 sm:gap-1.5 glass-light rounded-2xl px-2 sm:px-2.5 shrink-0"
         >
+          {readOnly ? (
+            <>
+              <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900/5 dark:bg-white/10 text-[11px] font-medium text-slate-600 dark:text-neutral-300">
+                只读分享
+              </span>
+              {onSaveSharedCopy && (
+                <button
+                  onClick={onSaveSharedCopy}
+                  className="h-8 px-3 rounded-xl wb-brand-gradient-strong text-white text-xs font-medium flex items-center gap-1.5 shadow-sm hover:brightness-110 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>保存到我的画板</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
           <button
             onClick={handleUndo}
             disabled={history.length === 0}
@@ -3927,6 +3957,108 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
               </div>
             )}
           </div>
+            </>
+          )}
+
+          {!readOnly && !isTemplateMode && (
+            <div className="relative">
+              <button
+                onClick={async () => {
+                  setExportMenuOpen(false);
+                  setThemeMenuOpen(false);
+                  if (shareMenuOpen) {
+                    setShareMenuOpen(false);
+                    return;
+                  }
+                  setShareMenuOpen(true);
+                  setShareLoading(true);
+                  setShareCopied(false);
+                  try {
+                    const res = await createShareLink(board);
+                    setShareUrl(res.url);
+                    setShareCopied(res.copied);
+                    onNotify?.(
+                      res.copied ? '已生成并复制分享链接' : '已生成分享链接，请点击复制',
+                      'success'
+                    );
+                  } catch (err) {
+                    onNotify?.(
+                      err instanceof Error ? err.message : '生成分享链接失败',
+                      'error'
+                    );
+                    setShareMenuOpen(false);
+                  } finally {
+                    setShareLoading(false);
+                  }
+                }}
+                title="生成直接分享链接"
+                className="h-8 px-2.5 rounded-xl bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">分享</span>
+              </button>
+              {shareMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white dark:bg-neutral-900 rounded-2xl shadow-xl border border-slate-200 dark:border-neutral-800 p-3.5 z-50 text-xs text-slate-700 dark:text-neutral-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-900 dark:text-neutral-100">
+                      分享链接
+                    </span>
+                    <button
+                      onClick={() => setShareMenuOpen(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {shareLoading ? (
+                    <div className="py-3 text-center text-slate-400 dark:text-neutral-500">
+                      正在生成分享链接...
+                    </div>
+                  ) : shareUrl ? (
+                    <>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          readOnly
+                          value={shareUrl}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-neutral-800 text-[11px] text-slate-700 dark:text-neutral-200 focus:outline-none"
+                        />
+                        <button
+                          onClick={async () => {
+                            const ok = await copyTextToClipboard(shareUrl);
+                            setShareCopied(ok);
+                            if (ok) onNotify?.('已复制分享链接', 'success');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-medium flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {shareCopied ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              已复制
+                            </>
+                          ) : (
+                            '复制'
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-neutral-500">
+                        <span>任何拥有链接的人均可只读查看</span>
+                        <a
+                          href={shareUrl}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline"
+                        >
+                          新窗口打开
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          )}
 
           {isMobile && (
             <div className="h-8 inline-flex items-center rounded-xl bg-slate-900/5 dark:bg-white/10 p-0.5 shrink-0">
@@ -3959,6 +4091,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
             <button
               onClick={() => {
                 setThemeMenuOpen(false);
+                setShareMenuOpen(false);
                 setExportMenuOpen((v) => !v);
               }}
               title="导出画板"
@@ -4043,7 +4176,8 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
 
       {/* Floating Follower Toolbar — hidden while dragging, cropping, or
           inline-editing sticky/text items (which show their own format bar). */}
-      {!isDragging &&
+      {!readOnly &&
+        !isDragging &&
         !croppingImageId &&
         !(
           editingId &&
@@ -4108,7 +4242,7 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
       )}
 
       {/* Left Floating Tool Dock (bottom horizontal bar on mobile, left vertical dock on md+) */}
-      {!showMobileWaterfall && (
+      {!readOnly && !showMobileWaterfall && (
       <aside className="glass-dark absolute left-3 right-3 bottom-3 md:left-3 md:right-auto md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 rounded-2xl md:rounded-xl p-1.5 md:p-1 flex flex-row md:flex-col gap-1 md:gap-0.5 overflow-x-auto md:overflow-visible justify-between md:justify-start">
         {(
           [

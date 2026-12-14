@@ -55,6 +55,7 @@ import {
 import type { VersionEntry } from './utils/versionHistory';
 import { Dashboard } from './components/Dashboard';
 import { BoardEditor } from './components/BoardEditor';
+import { fetchSharedBoard } from './utils/share';
 import { generateId } from './utils/media';
 import {
   applyThemeMode,
@@ -120,6 +121,55 @@ export function App() {
   );
   const [boards, setBoards] = useState<Board[]>(initialData.boards);
   const [templates, setTemplates] = useState<BoardTemplate[]>(initialData.templates);
+  const [shareId, setShareId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('share');
+  });
+  const [sharedBoard, setSharedBoard] = useState<Board | null>(null);
+  const [sharedLoading, setSharedLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(new URLSearchParams(window.location.search).get('share'));
+  });
+  const [sharedError, setSharedError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!shareId) {
+      setSharedBoard(null);
+      setSharedError(null);
+      setSharedLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSharedLoading(true);
+    setSharedError(null);
+    fetchSharedBoard(shareId)
+      .then((b) => {
+        if (!cancelled) {
+          setSharedBoard(b);
+          setSharedLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSharedError(err instanceof Error ? err.message : '分享链接无效或已失效');
+          setSharedLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shareId]);
+
+  const clearShareRoute = useCallback(() => {
+    setShareId(null);
+    setSharedBoard(null);
+    setSharedError(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('share');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  }, []);
   const idbReadyRef = useRef(!isIdbPrimaryMode());
 
   useEffect(() => {
@@ -1125,6 +1175,63 @@ export function App() {
             );
           }}
           onBack={() => setEditingTemplateId(null)}
+          onNotify={notify}
+          themeMode={themeMode}
+          onThemeModeChange={handleThemeModeChange}
+        />
+        {overlays}
+      </>
+    );
+  }
+
+  if (shareId) {
+    if (sharedLoading) {
+      return (
+        <div className="h-screen w-screen flex items-center justify-center bg-[#F7F8FB] dark:bg-black text-slate-600 dark:text-neutral-300 text-sm">
+          正在加载分享的画板...
+        </div>
+      );
+    }
+    if (sharedError || !sharedBoard) {
+      return (
+        <div className="h-screen w-screen flex flex-col items-center justify-center gap-4 bg-[#F7F8FB] dark:bg-black text-slate-700 dark:text-neutral-200 p-6">
+          <div className="text-base font-semibold">
+            {sharedError || '分享链接不存在或已失效'}
+          </div>
+          <button
+            onClick={clearShareRoute}
+            className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium cursor-pointer"
+          >
+            返回我的画板
+          </button>
+        </div>
+      );
+    }
+    return (
+      <>
+        <BoardEditor
+          key={`share-${shareId}`}
+          board={sharedBoard}
+          readOnly
+          onSaveSharedCopy={() => {
+            const now = Date.now();
+            const copy: Board = {
+              ...sharedBoard,
+              id: generateId('board'),
+              title: `${sharedBoard.title || '分享的画板'} (副本)`,
+              starred: false,
+              trashed: false,
+              folder: undefined,
+              createdAt: now,
+              updatedAt: now,
+            };
+            setBoards((prev) => [copy, ...prev]);
+            clearShareRoute();
+            setActiveBoardId(copy.id);
+            notify('已保存到我的画板', 'success');
+          }}
+          onUpdateBoard={() => {}}
+          onBack={clearShareRoute}
           onNotify={notify}
           themeMode={themeMode}
           onThemeModeChange={handleThemeModeChange}

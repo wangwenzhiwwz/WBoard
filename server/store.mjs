@@ -428,6 +428,51 @@ export function push(code, payload) {
   });
 }
 
+const SHARE_ID_PATTERN = /^[a-zA-Z0-9_-]{6,32}$/;
+
+export function isValidShareId(id) {
+  return typeof id === 'string' && SHARE_ID_PATTERN.test(id);
+}
+
+function sharesDir() {
+  return path.join(DATA_DIR, 'shares');
+}
+
+function shareFilePath(id) {
+  return path.join(sharesDir(), `${id}.json`);
+}
+
+export async function saveShare(id, board) {
+  if (!isValidShareId(id)) {
+    throw new Error('Invalid share id');
+  }
+  const dir = sharesDir();
+  await fs.mkdir(dir, { recursive: true });
+  const target = shareFilePath(id);
+  const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  const payload = {
+    id,
+    createdAt: Date.now(),
+    board,
+  };
+  await fs.writeFile(tmp, JSON.stringify(payload), 'utf8');
+  await fs.rename(tmp, target);
+  return payload;
+}
+
+export async function getShare(id) {
+  if (!isValidShareId(id)) return null;
+  try {
+    const raw = await fs.readFile(shareFilePath(id), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.board) return null;
+    return parsed;
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
 export function dataDir() {
   return DATA_DIR;
 }
