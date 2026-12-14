@@ -248,16 +248,27 @@ const THEME_PALETTES: Record<
     { stroke: '#94A3B8', rootBg: '#64748B', rootText: '#FFFFFF', bg: '#F8FAFC', text: '#1E293B' },
   ],
   dark: [
-    { stroke: '#A78BFA', rootBg: '#6D28D9', rootText: '#FFFFFF', bg: '#2E1065', text: '#EDE9FE' },
-    { stroke: '#38BDF8', rootBg: '#0369A1', rootText: '#FFFFFF', bg: '#0C4A6E', text: '#E0F2FE' },
-    { stroke: '#2DD4BF', rootBg: '#0F766E', rootText: '#FFFFFF', bg: '#134E4A', text: '#CCFBF1' },
-    { stroke: '#4ADE80', rootBg: '#15803D', rootText: '#FFFFFF', bg: '#14532D', text: '#DCFCE7' },
-    { stroke: '#FBBF24', rootBg: '#B45309', rootText: '#FFFFFF', bg: '#78350F', text: '#FEF3C7' },
-    { stroke: '#FB7185', rootBg: '#BE123C', rootText: '#FFFFFF', bg: '#881337', text: '#FFE4E6' },
-    { stroke: '#818CF8', rootBg: '#3730A3', rootText: '#FFFFFF', bg: '#312E81', text: '#E0E7FF' },
-    { stroke: '#A3A3A3', rootBg: '#262626', rootText: '#FFFFFF', bg: '#171717', text: '#F5F5F5' },
+    { stroke: '#6D28D9', rootBg: '#4C1D95', rootText: '#FFFFFF', bg: '#EDE9FE', text: '#2E1065' },
+    { stroke: '#0369A1', rootBg: '#075985', rootText: '#FFFFFF', bg: '#E0F2FE', text: '#0C4A6E' },
+    { stroke: '#0F766E', rootBg: '#115E59', rootText: '#FFFFFF', bg: '#CCFBF1', text: '#134E4A' },
+    { stroke: '#15803D', rootBg: '#166534', rootText: '#FFFFFF', bg: '#DCFCE7', text: '#14532D' },
+    { stroke: '#B45309', rootBg: '#92400E', rootText: '#FFFFFF', bg: '#FEF3C7', text: '#78350F' },
+    { stroke: '#BE123C', rootBg: '#9F1239', rootText: '#FFFFFF', bg: '#FFE4E6', text: '#881337' },
+    { stroke: '#3730A3', rootBg: '#312E81', rootText: '#FFFFFF', bg: '#E0E7FF', text: '#1E1B4B' },
+    { stroke: '#404040', rootBg: '#171717', rootText: '#FFFFFF', bg: '#F5F5F5', text: '#171717' },
   ],
 };
+
+const APP_DARK_CANVAS_PALETTE: ThemeNodeStyle[] = [
+  { stroke: '#A78BFA', rootBg: '#6D28D9', rootText: '#FFFFFF', bg: '#2E1065', text: '#EDE9FE' },
+  { stroke: '#38BDF8', rootBg: '#0369A1', rootText: '#FFFFFF', bg: '#0C4A6E', text: '#E0F2FE' },
+  { stroke: '#2DD4BF', rootBg: '#0F766E', rootText: '#FFFFFF', bg: '#134E4A', text: '#CCFBF1' },
+  { stroke: '#4ADE80', rootBg: '#15803D', rootText: '#FFFFFF', bg: '#14532D', text: '#DCFCE7' },
+  { stroke: '#FBBF24', rootBg: '#B45309', rootText: '#FFFFFF', bg: '#78350F', text: '#FEF3C7' },
+  { stroke: '#FB7185', rootBg: '#BE123C', rootText: '#FFFFFF', bg: '#881337', text: '#FFE4E6' },
+  { stroke: '#818CF8', rootBg: '#3730A3', rootText: '#FFFFFF', bg: '#312E81', text: '#E0E7FF' },
+  { stroke: '#A3A3A3', rootBg: '#262626', rootText: '#FFFFFF', bg: '#171717', text: '#F5F5F5' },
+];
 
 const NODE_COLOR_ORDER: NodeColor[] = [
   'purple', 'blue', 'teal', 'green', 'amber', 'rose', 'indigo', 'slate',
@@ -304,17 +315,24 @@ export function resolveNodeTheme(
   return def.colors[color] || def.colors.purple;
 }
 
+const APP_DARK_COLORS: Record<NodeColor, ThemeNodeStyle> = (() => {
+  const out = {} as Record<NodeColor, ThemeNodeStyle>;
+  NODE_COLOR_ORDER.forEach((c, i) => {
+    out[c] = APP_DARK_CANVAS_PALETTE[i];
+  });
+  return out;
+})();
+
 /**
  * Resolve node colors for the app-wide dark appearance.
- * Reuses the built-in `dark` mindmap palette: deep tinted root background,
- * light node text and brighter branch strokes — all legible on the dark canvas
- * while preserving each node's color semantics.
+ * Deep tinted root background, light node text and brighter branch strokes —
+ * all legible on the pure-black dark canvas while preserving color semantics.
  */
 export function resolveNodeThemeDark(
   _theme: MindMapTheme | undefined,
   color: NodeColor
 ): ThemeNodeStyle {
-  return MINDMAP_THEMES.dark.colors[color] || MINDMAP_THEMES.dark.colors.purple;
+  return APP_DARK_COLORS[color] || APP_DARK_COLORS.purple;
 }
 
 /**
