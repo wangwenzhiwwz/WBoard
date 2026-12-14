@@ -266,11 +266,21 @@ export function getConnectorEndpoints(
 
   if (useHorizontal) {
     const x1 = dx >= 0 ? a.x + a.w : a.x;
-    const x2 = dx >= 0 ? b.x - 4 : b.x + b.w + 4;
+    const x2 = dx >= 0 ? b.x - 2 : b.x + b.w + 2;
     return { x1, y1: acy, x2, y2: bcy, axis: 'horizontal' };
   }
-  const y1 = dy >= 0 ? a.y + a.h : a.y;
-  const y2 = dy >= 0 ? b.y - 4 : b.y + b.h + 4;
+  const isTransparentLeafFrom =
+    from.type === 'mindmap' && from.parentId !== null && !from.bgColor;
+  const isTransparentLeafTo =
+    to.type === 'mindmap' && to.parentId !== null && !to.bgColor;
+  const y1 =
+    dy >= 0
+      ? a.y + a.h - (isTransparentLeafFrom ? 2 : 0)
+      : a.y + (isTransparentLeafFrom ? 4 : 0);
+  const y2 =
+    dy >= 0
+      ? b.y - 2 + (isTransparentLeafTo ? 4 : 0)
+      : b.y + b.h + 2 - (isTransparentLeafTo ? 2 : 0);
   return { x1: acx, y1, x2: bcx, y2, axis: 'vertical' };
 }
 
@@ -417,7 +427,7 @@ export function buildBoardSvgString(board: Board): {
   for (const col of connColors) {
     const id = `arr-${col.replace('#', '')}`;
     parts.push(
-      `<defs><marker id="${id}" markerWidth="10" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="${col}"/></marker></defs>`
+      `<defs><marker id="${id}" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0.5, 7 3, 0 5.5" fill="${col}"/></marker></defs>`
     );
   }
   for (const conn of board.connectors) {

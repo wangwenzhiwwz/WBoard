@@ -4440,13 +4440,13 @@ export const BoardEditor: React.FC<BoardEditorProps> = ({
                 <marker
                   key={col}
                   id={`arrow-${col.replace('#', '')}`}
-                  markerWidth="10"
-                  markerHeight="7"
-                  refX="8"
-                  refY="3.5"
+                  markerWidth="7"
+                  markerHeight="6"
+                  refX="6"
+                  refY="3"
                   orient="auto"
                 >
-                  <polygon points="0 0, 10 3.5, 0 7" fill={col} />
+                  <polygon points="0 0.5, 7 3, 0 5.5" fill={col} />
                 </marker>
               ))}
             </defs>
